@@ -1,0 +1,32 @@
+/*
+ * Every colour, size and typeface the site uses, said once. The shaders
+ * read the colours from here too (src/palette.ts), so the page and the
+ * picture cannot drift apart. Colours must stay #rgb or #rrggbb.
+ *
+ * Black and white with two accents held back for the turn, after the demo.
+ * The typeface is a placeholder: no direction has been agreed yet, and the
+ * system stack stands in until one is.
+ */
+:root {
+  --paper: #000000;
+  --ink: #ffffff;
+  --accent-a: #ff4a1c;
+  --accent-b: #3d7bff;
+
+  --font-text: system-ui, sans-serif;
+  --font-display: system-ui, sans-serif;
+
+  --step-0: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --step-1: clamp(1.25rem, 1.1rem + 0.75vw, 1.6rem);
+  --step-3: clamp(2.2rem, 1.6rem + 3vw, 4.5rem);
+
+  --space-s: 0.75rem;
+  --space-m: 1.5rem;
+  --space-l: 3rem;
+
+  --rule: 1px;
+  --focus: 3px;
+  --measure: 34rem;
+  /* How much scroll each chapter takes: the length of the film on the page. */
+  --chapter-length: 220vh;
+}

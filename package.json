@@ -1,0 +1,21 @@
+{
+  "name": "intrinsic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "quick": "tsc --noEmit && vitest run",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "audit": "npm audit --audit-level=high",
+    "check": "npm run quick && npm run audit && npm run e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

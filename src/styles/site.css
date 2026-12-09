@@ -1,0 +1,106 @@
+/*
+ * The page that carries the words over the picture. Without script, or
+ * without WebGL, it is a plain column of chapters on black; with them, the
+ * stage is fixed behind and each chapter's words hold still while its
+ * scene plays.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: var(--step-0);
+  line-height: 1.55;
+}
+
+body {
+  margin: 0;
+}
+
+#stage {
+  display: none;
+}
+
+.has-stage #stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+main {
+  position: relative;
+}
+
+.chapter {
+  padding: var(--space-l) var(--space-m);
+}
+
+.has-stage .chapter {
+  min-height: var(--chapter-length);
+}
+
+/* The words sit on solid paper, so they read at full contrast over any frame. */
+.card {
+  max-width: var(--measure);
+  padding: var(--space-m);
+  background: var(--paper);
+  border: var(--rule) solid var(--ink);
+}
+
+.has-stage .card {
+  position: sticky;
+  top: 20vh;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  line-height: 1.05;
+  margin: 0 0 var(--space-s);
+  font-weight: 700;
+}
+
+h1 {
+  font-size: var(--step-3);
+}
+
+h2 {
+  font-size: var(--step-1);
+}
+
+p {
+  margin: 0;
+}
+
+p + p {
+  margin-top: var(--space-s);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+  outline: var(--focus) solid var(--ink);
+  outline-offset: 3px;
+}
+
+footer {
+  position: relative;
+  padding: var(--space-l) var(--space-m);
+  background: var(--paper);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
