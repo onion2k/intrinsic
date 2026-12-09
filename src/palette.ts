@@ -6,8 +6,6 @@ export type Rgb = readonly [number, number, number];
 export interface Palette {
   readonly paper: Rgb;
   readonly ink: Rgb;
-  readonly accentA: Rgb;
-  readonly accentB: Rgb;
 }
 
 /** Parses #rgb or #rrggbb into 0..1 channels, and refuses anything else. */
@@ -25,7 +23,5 @@ export function readPalette(style: CSSStyleDeclaration): Palette {
   return {
     paper: token("--paper"),
     ink: token("--ink"),
-    accentA: token("--accent-a"),
-    accentB: token("--accent-b"),
   };
 }

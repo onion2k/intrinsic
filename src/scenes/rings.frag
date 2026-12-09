@@ -1,7 +1,10 @@
 // Concentric rings pulled out of true by a moving mass, which flips what
 // lies under it. The opening and closing figure.
+// How far the text block bends the frame, in frame units.
+const float PULL = 0.35;
+
 void main() {
-  vec2 p = frameCoord();
+  vec2 p = frameCoord() + wordsPull() * PULL;
   float t = uTime;
   vec2 mass = 0.45 * vec2(cos(t * 0.37 + uSeed * TAU), sin(t * 0.29));
   float r = length(p - mass);

@@ -8,22 +8,48 @@ import { TRANSITIONS, type Frame } from "../timeline/timeline";
 import compose from "./shaders/compose.frag?raw";
 import prelude from "./shaders/prelude.glsl?raw";
 import vertex from "./shaders/fullscreen.vert?raw";
+import { createWords, type Rect, type Words } from "./words";
+
+export type { Rect };
 
 export interface RenderInput {
   readonly frame: Frame;
   /** Seconds of ambient motion, added to the scene's time. */
   readonly clock: number;
+  /** 0 on the beat, from the clock and the playhead (beatPhaseAt). */
+  readonly beatPhase: number;
   /** 0 when motion is reduced, so nothing pulses. */
   readonly motion: number;
   readonly palette: Palette;
+}
+
+export interface Measure {
+  readonly mean: number;
+  readonly spread: number;
+  /** The largest gap between a pixel's strongest and weakest channel, 0..1. */
+  readonly chroma: number;
+  /** The fraction of sampled pixels whose channel gap is above 0.1. */
+  readonly chromaticShare: number;
+  /** The grid's brightness samples, 16 by 16, row by row from the bottom. */
+  readonly values: readonly number[];
 }
 
 export interface Renderer {
   readonly kind: "webgl2";
   resize(width: number, height: number): void;
   render(input: RenderInput): void;
-  /** Mean and spread of brightness over a grid of points, for tests. */
-  measure(): { mean: number; spread: number };
+  /** Mean and spread of brightness, and of colour, over a grid of points, for tests. */
+  measure(): Measure;
+  /** Draws the chapters' words into their scenes (the default) or leaves them out. */
+  setWords(on: boolean): void;
+  /** Draws the words' halo and bend without their glyphs, so a test can tell the glyphs apart. */
+  setGlyphs(on: boolean): void;
+  /** A chapter's text block, in CSS pixels from the top left. */
+  wordsRect(chapterIndex: number): Rect;
+  /** Lays the words out again from the page. */
+  rebuildWords(): void;
+  /** Like measure(), inside a rectangle of CSS pixels from the top left. */
+  measureRect(rect: Rect): Measure;
   readonly lost: boolean;
 }
 
@@ -66,6 +92,7 @@ function uniform(gl: WebGL2RenderingContext, p: Program, name: string): WebGLUni
 export function createWebGL2Renderer(
   canvas: HTMLCanvasElement,
   scenes: Readonly<Record<string, string>>,
+  sections: readonly Element[] = [],
 ): Renderer | null {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: false });
   if (!gl) return null;
@@ -76,6 +103,10 @@ export function createWebGL2Renderer(
   let programs = new Map<string, Program>();
   let composeProgram: Program;
   let targets: [Target, Target];
+  let words: Words;
+  let empty: WebGLTexture;
+  let wordsOn = true;
+  let glyphsOn = true;
 
   const makeTarget = (): Target => {
     const texture = gl.createTexture()!;
@@ -105,6 +136,15 @@ export function createWebGL2Renderer(
     composeProgram = link(gl, compose, "compose");
     gl.bindVertexArray(gl.createVertexArray());
     targets = [makeTarget(), makeTarget()];
+    // One texture of words per chapter, and an empty one for when they are off.
+    words?.dispose();
+    words = createWords(gl, sections);
+    words.rebuild(width, height);
+    empty = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, empty);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   };
   build();
 
@@ -117,7 +157,35 @@ export function createWebGL2Renderer(
     build();
   });
 
-  const drawScene = (target: Target, scene: string, input: RenderInput, local: number, seed: number) => {
+  // Reads a 16x16 grid of pixels inside a rectangle (canvas pixels, y up).
+  const sampleRect = (x0: number, y0: number, w: number, h: number): Measure => {
+    const n = 16;
+    const px = new Uint8Array(4);
+    const values: number[] = [];
+    let chroma = 0;
+    let chromatic = 0;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const sx = Math.min(width - 1, Math.max(0, Math.floor(x0 + ((x + 0.5) / n) * w)));
+        const sy = Math.min(height - 1, Math.max(0, Math.floor(y0 + ((y + 0.5) / n) * h)));
+        gl.readPixels(sx, sy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        const r = px[0]! / 255, g = px[1]! / 255, b = px[2]! / 255;
+        values.push((r + g + b) / 3);
+        const gap = Math.max(r, g, b) - Math.min(r, g, b);
+        chroma = Math.max(chroma, gap);
+        if (gap > 0.1) chromatic++;
+      }
+    }
+    const mean = values.reduce((s, v) => s + v, 0) / values.length;
+    const spread = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
+    return { mean, spread, chroma, chromaticShare: chromatic / values.length, values };
+  };
+
+  // Words for a chapter; the scenes use unit 2 for A and 3 for B, the compose pass 0 and 1.
+  const wordsFor = (chapterIndex: number) => (wordsOn && chapterIndex < sections.length ? words.texture(chapterIndex) : null) ?? empty;
+
+  const drawScene = (target: Target, scene: string, input: RenderInput, local: number, seed: number, chapterIndex: number, unit: number) => {
     const p = programs.get(scene);
     if (!p) throw new Error(`No scene "${scene}"`);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
@@ -128,8 +196,12 @@ export function createWebGL2Renderer(
     gl.uniform1f(uniform(gl, p, "uTime"), input.clock + f.position);
     gl.uniform1f(uniform(gl, p, "uLocal"), local);
     gl.uniform1f(uniform(gl, p, "uBeat"), f.beat);
-    gl.uniform1f(uniform(gl, p, "uBeatPhase"), input.motion > 0 ? f.beatPhase : 1);
+    gl.uniform1f(uniform(gl, p, "uBeatPhase"), input.motion > 0 ? input.beatPhase : 1);
     gl.uniform1f(uniform(gl, p, "uSeed"), seed);
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, wordsFor(chapterIndex));
+    gl.uniform1i(uniform(gl, p, "uWords"), unit);
+    gl.uniform1f(uniform(gl, p, "uGlyphs"), glyphsOn ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
@@ -147,13 +219,14 @@ export function createWebGL2Renderer(
       if (lost) return;
       freeTargets();
       targets = [makeTarget(), makeTarget()];
+      words.rebuild(width, height);
     },
     render(input) {
       if (lost) return;
       const f = input.frame;
       const [a, b] = targets;
-      drawScene(a, f.chapter.scene, input, f.local, f.seed);
-      if (f.next) drawScene(b, f.next.scene, input, 0, f.nextSeed);
+      drawScene(a, f.chapter.scene, input, f.local, f.seed, f.chapterIndex, 2);
+      if (f.next) drawScene(b, f.next.scene, input, 0, f.nextSeed, f.chapterIndex + 1, 3);
 
       const c = composeProgram;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -169,30 +242,31 @@ export function createWebGL2Renderer(
       gl.uniform1f(uniform(gl, c, "uMix"), f.next ? f.mix : 0);
       gl.uniform1i(uniform(gl, c, "uKind"), TRANSITIONS.indexOf(f.chapter.transition));
       gl.uniform1f(uniform(gl, c, "uSeed"), f.seed);
-      gl.uniform1f(uniform(gl, c, "uColour"), f.colour);
-      gl.uniform1f(uniform(gl, c, "uPulse"), input.motion * (1 - f.beatPhase) ** 4);
+      gl.uniform1f(uniform(gl, c, "uAberration"), f.aberration);
+      gl.uniform1f(uniform(gl, c, "uPulse"), input.motion * (1 - input.beatPhase) ** 4);
       gl.uniform1f(uniform(gl, c, "uTime"), input.motion > 0 ? input.clock : 0);
       gl.uniform1f(uniform(gl, c, "uGrain"), 0.035);
       gl.uniform3fv(uniform(gl, c, "uPaper"), input.palette.paper);
       gl.uniform3fv(uniform(gl, c, "uInk"), input.palette.ink);
-      gl.uniform3fv(uniform(gl, c, "uAccentA"), input.palette.accentA);
-      gl.uniform3fv(uniform(gl, c, "uAccentB"), input.palette.accentB);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     measure() {
-      const n = 16;
-      const px = new Uint8Array(4);
-      const values: number[] = [];
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      for (let y = 0; y < n; y++) {
-        for (let x = 0; x < n; x++) {
-          gl.readPixels(Math.floor(((x + 0.5) / n) * width), Math.floor(((y + 0.5) / n) * height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-          values.push((px[0]! + px[1]! + px[2]!) / (3 * 255));
-        }
-      }
-      const mean = values.reduce((s, v) => s + v, 0) / values.length;
-      const spread = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
-      return { mean, spread };
+      return sampleRect(0, 0, width, height);
+    },
+    setWords(on) {
+      wordsOn = on;
+    },
+    setGlyphs(on) {
+      glyphsOn = on;
+    },
+    wordsRect: (i) => words.rect(i),
+    rebuildWords() {
+      if (!lost) words.rebuild(width, height);
+    },
+    measureRect(rect) {
+      const sx = width / (canvas.clientWidth || width);
+      const sy = height / (canvas.clientHeight || height);
+      return sampleRect(rect.x * sx, height - (rect.y + rect.height) * sy, rect.width * sx, rect.height * sy);
     },
   };
 }

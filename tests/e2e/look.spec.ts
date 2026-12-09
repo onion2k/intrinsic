@@ -1,21 +1,43 @@
-import { test } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 
-// Writes a picture of each chapter, and of a transition, to be looked at.
-// Not yet compared with a baseline: there is none until the look is agreed.
-test("pictures of each chapter", async ({ page }, info) => {
+// Writes a picture of each chapter at its hold and halfway through its
+// transition, to be looked at. Not yet compared with a baseline: there is
+// none until the look is agreed.
+async function pictures(page: Page, name: string) {
   await page.goto("/?test");
   await page.waitForFunction(() => window.__intrinsic !== undefined);
+  await page.evaluate(() => document.fonts.ready);
   const chapters = await page.evaluate(() => window.__intrinsic!.chapters);
-  const points = [...chapters.map((id) => ({ id, at: 2 })), { id: "lattice", at: 7.8 }];
-  for (const { id, at } of points) {
-    await page.evaluate(({ id, at }) => {
-      const api = window.__intrinsic!;
-      api.seek(api.chapterStart(id) + at);
-      document.documentElement.style.scrollBehavior = "auto";
-      const section = document.querySelector<HTMLElement>(`[data-chapter="${id}"]`)!;
-      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY);
-      api.seek(api.chapterStart(id) + at);
-    }, { id, at });
-    await page.screenshot({ path: `test-results/look/${info.project.name}-${id}-${at}.png` });
+  for (const id of chapters) {
+    for (const when of ["hold", "mid"] as const) {
+      const ok = await page.evaluate(
+        ({ id, when }) => {
+          const api = window.__intrinsic!;
+          // A hold rests on a beat, so the clock is stepped 16 frames to catch the pulse
+          // mid-beat, as a reader mostly sees it.
+          if (when === "hold") return api.seek(api.holdPosition(id)), api.step(16), true;
+          // Halfway through the transition: the last beats of the chapter.
+          const next = api.chapters.indexOf(id) + 1;
+          if (next >= api.chapters.length) return false;
+          const end = api.chapterStart(api.chapters[next]!);
+          api.seek(end - 2 * (60 / 112));
+          return true;
+        },
+        { id, when },
+      );
+      if (!ok) continue;
+      await page.screenshot({ path: `test-results/look/${name}-${id}-${when}.png` });
+    }
   }
+}
+
+test("pictures of each chapter", async ({ page }, info) => {
+  await pictures(page, info.project.name);
+});
+
+test.describe("at 320 by 640", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+  test("pictures of each chapter", async ({ page }, info) => {
+    await pictures(page, `narrow-${info.project.name}`);
+  });
 });

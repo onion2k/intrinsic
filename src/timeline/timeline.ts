@@ -19,8 +19,8 @@ export interface Chapter {
   readonly transition: TransitionKind;
   /** How many of its last beats the transition takes. */
   readonly transitionBeats: number;
-  /** 0 is black and white, 1 is full colour. */
-  readonly colour: number;
+  /** How far the red, green and blue pull apart: 0 is none, 1 is the most. */
+  readonly aberration: number;
 }
 
 export interface Timeline {
@@ -45,7 +45,8 @@ export interface Frame {
   readonly nextSeed: number;
   /** 0 to 1 through the transition; 0 when there is none. */
   readonly mix: number;
-  readonly colour: number;
+  /** The chapter's aberration, eased into the next one's across a transition. */
+  readonly aberration: number;
 }
 
 /** Refuses a timeline that could not be played, naming what is wrong. */
@@ -62,12 +63,24 @@ export function validateTimeline(timeline: Timeline, knownScenes: readonly strin
     if (!(c.transitionBeats >= 0 && c.transitionBeats <= c.beats)) {
       throw new Error(`Chapter "${c.id}" transition must take between 0 and ${c.beats} beats`);
     }
-    if (!(c.colour >= 0 && c.colour <= 1)) throw new Error(`Chapter "${c.id}" colour must be between 0 and 1`);
+    if (!(c.aberration >= 0 && c.aberration <= 1)) {
+      throw new Error(`Chapter "${c.id}" aberration must be between 0 and 1`);
+    }
   }
 }
 
 export function secondsPerBeat(timeline: Timeline): number {
   return 60 / timeline.bpm;
+}
+
+/**
+ * 0 on a beat, rising to 1 just before the next, from the ambient clock as
+ * well as the playhead. A hold rests on a whole beat, so the playhead alone
+ * would freeze the phase there; the clock keeps the pulse alive.
+ */
+export function beatPhaseAt(timeline: Timeline, clock: number, position: number): number {
+  const beat = (clock + position) / secondsPerBeat(timeline);
+  return beat - Math.floor(beat);
 }
 
 /** Where each chapter starts, in seconds, with the total length at the end. */
@@ -99,6 +112,17 @@ export function restPoint(timeline: Timeline, position: number): number {
   const c = timeline.chapters[chapterIndex]!;
   const held = (c.beats - c.transitionBeats) * secondsPerBeat(timeline);
   return starts[chapterIndex]! + held / 2;
+}
+
+/**
+ * Where the film rests for each chapter, one per chapter in order: the
+ * rest point of the chapter's own start. A move between chapters travels
+ * from one hold to the next, so a reader always lands on a still picture.
+ */
+export function holds(timeline: Timeline): number[] {
+  return chapterStarts(timeline)
+    .slice(0, -1)
+    .map((start) => restPoint(timeline, start));
 }
 
 function locate(timeline: Timeline, starts: readonly number[], position: number) {
@@ -144,6 +168,6 @@ export function sample(timeline: Timeline, position: number): Frame {
     next: mix > 0 ? next : null,
     nextSeed: hashSeed(timeline.seed, chapterIndex + 1),
     mix,
-    colour: next ? chapter.colour + (next.colour - chapter.colour) * mix : chapter.colour,
+    aberration: next ? chapter.aberration + (next.aberration - chapter.aberration) * mix : chapter.aberration,
   };
 }

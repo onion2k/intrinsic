@@ -1,0 +1,101 @@
+import { expect, test, type Page } from "@playwright/test";
+import { formatAddress } from "../../src/timeline/address";
+import { createRandom } from "../../src/timeline/random";
+import { frame, press, swipe, wheel } from "./input";
+
+// The fuzzer: seeds 1 to 5, 300 things a reader can do each, on the desk
+// project only (the input is the same on a phone, and this is the slow one).
+// The chance is the seed's alone, so a failure names its seed and action and
+// plays again exactly: `npx playwright test fuzz.spec.ts -g "seed 3"`.
+const SEEDS = [1, 2, 3, 4, 5];
+const ACTIONS = 300;
+const KEYS = ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Space", "Shift+Space", "Home", "End"];
+
+/**
+ * The invariants (guardrails/checks/invariants.md): what is true of the film
+ * whatever was done to it. Reads the page and returns each broken rule as a line.
+ */
+export async function checkInvariants(page: Page, errors: readonly string[]): Promise<string[]> {
+  const read = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const s = api.state();
+    return {
+      s,
+      hash: location.hash,
+      ids: api.chapters,
+      last: api.holdPosition(api.chapters.at(-1)!),
+      at: api.chapters.includes(s.hold) ? api.holdPosition(s.hold) : NaN,
+    };
+  });
+  const { s } = read;
+  const out: string[] = [];
+  if (!(s.position >= 0 && s.position <= read.last)) out.push(`position ${s.position} is outside the film 0 to ${read.last}`);
+  if (!read.ids.includes(s.hold)) out.push(`hold "${s.hold}" is not a chapter`);
+  if (!s.travelling) {
+    if (s.position !== read.at) out.push(`resting at ${s.position}, not the hold ${s.hold} at ${read.at}`);
+    if (read.hash !== formatAddress(s.hold)) out.push(`hash "${read.hash}" does not name the hold ${s.hold}`);
+  }
+  if (s.renderer !== "webgl2") out.push(`renderer is ${s.renderer}`);
+  if (s.lost) out.push("the renderer is lost");
+  for (const e of errors) out.push(`page error: ${e}`);
+  return out;
+}
+
+for (const seed of SEEDS) {
+  test(`fuzz seed ${seed}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desk", "the fuzzer runs on the desk project only");
+    const errors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/?test");
+    await page.waitForFunction(() => window.__intrinsic !== undefined);
+
+    const random = createRandom(seed);
+    const int = (lo: number, hi: number) => lo + Math.floor(random() * (hi - lo + 1));
+    const counts: Record<string, number> = {};
+    const buttons = page.locator(".rail button");
+
+    for (let index = 0; index < ACTIONS; index++) {
+      const roll = random();
+      let action: string;
+      if (roll < 0.25) {
+        const dy = (random() < 0.5 ? -1 : 1) * int(30, 200);
+        // The gate wants a quiet 200 ms of wall-clock before it opens again, so
+        // a wheel sometimes waits it out, or most would be ignored.
+        const wait = random() < 0.25;
+        action = `wheel ${dy}${wait ? " after 210 ms" : ""}`;
+        if (wait) await page.waitForTimeout(210);
+        await wheel(page, dy);
+        counts.wheel = (counts.wheel ?? 0) + 1;
+      } else if (roll < 0.45) {
+        const key = KEYS[int(0, KEYS.length - 1)]!;
+        action = `key ${key}`;
+        // A rail button keeps Space, as it should; a reader who moved on from the rail has no button focused.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await press(page, key);
+        counts.key = (counts.key ?? 0) + 1;
+      } else if (roll < 0.6) {
+        const n = int(0, 4);
+        action = `rail button ${n}`;
+        await buttons.nth(n).click();
+        await frame(page);
+        counts.rail = (counts.rail ?? 0) + 1;
+      } else if (roll < 0.75) {
+        const up = random() < 0.5;
+        const length = int(20, 200);
+        action = `swipe ${up ? "up" : "down"} ${length}`;
+        await swipe(page, up ? 600 : 100, up ? 600 - length : 100 + length);
+        counts.swipe = (counts.swipe ?? 0) + 1;
+      } else {
+        const n = int(1, 150);
+        action = `step ${n}`;
+        await page.evaluate((n) => window.__intrinsic!.step(n), n);
+        counts.step = (counts.step ?? 0) + 1;
+      }
+      const broken = await checkInvariants(page, errors);
+      expect(broken, `seed ${seed}, action ${index} (${action})`).toEqual([]);
+    }
+    // A fuzzer stuck in a corner passes in silence: every kind of action ran.
+    for (const kind of ["wheel", "key", "rail", "swipe", "step"]) expect(counts[kind], `${kind} actions in seed ${seed}`).toBeGreaterThan(0);
+  });
+}

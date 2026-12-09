@@ -1,7 +1,8 @@
 #version 300 es
 // Joins the scene on screen (A) and the one being cut to (B) through a
-// transition shape, turns ink and tone into the palette, and finishes the
-// frame: a split of the colour channels on the beat, and a little grain.
+// transition shape, turns ink into paper and ink, and finishes the frame:
+// the red, green and blue pulled apart radially, and a little grain. That
+// split is the only colour there is.
 precision highp float;
 
 uniform sampler2D uA;
@@ -10,14 +11,12 @@ uniform vec2 uResolution;
 uniform float uMix;    // 0..1 through the transition
 uniform int uKind;     // 0 cut, 1 iris, 2 stripes, 3 tiles
 uniform float uSeed;
-uniform float uColour; // 0 black and white, 1 colour
+uniform float uAberration; // 0 none, 1 the most: the chapter's own amount
 uniform float uPulse;  // 1 on the beat, falling away
 uniform float uTime;
 uniform float uGrain;
 uniform vec3 uPaper;
 uniform vec3 uInk;
-uniform vec3 uAccentA;
-uniform vec3 uAccentB;
 
 out vec4 outColor;
 
@@ -50,18 +49,25 @@ float transitionMask(vec2 p) {
   return 1.0 - edge(max(f.x, f.y) - (grow * 0.53 - 0.02));
 }
 
-vec3 shade(vec2 uv) {
+// Ink between paper and ink, through the transition: no colour in it.
+vec3 mono(vec2 uv) {
   vec2 p = (uv * uResolution * 2.0 - uResolution) / min(uResolution.x, uResolution.y);
-  vec2 s = mix(texture(uA, uv).rg, texture(uB, uv).rg, transitionMask(p));
-  vec3 mono = mix(uPaper, uInk, s.r);
-  vec3 hue = mix(uAccentA, uAccentB, smoothstep(0.0, 1.0, abs(s.g * 2.0 - 1.0)));
-  return mix(mono, mix(uPaper, hue, s.r), uColour);
+  float ink = mix(texture(uA, uv).r, texture(uB, uv).r, transitionMask(p));
+  return mix(uPaper, uInk, ink);
 }
+
+// How far the channels part at the screen's edge, as a fraction of the
+// frame, before the chapter's aberration scales it: a faint resting split,
+// a kick on the beat, and a swell through a transition.
+const float BASE = 0.002;
+const float KICK = 0.007;
+const float SWELL = 0.01;
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uResolution;
-  vec2 split = (uv - 0.5) * 0.012 * uPulse;
-  vec3 c = vec3(shade(uv + split).r, shade(uv).g, shade(uv - split).b);
+  float strength = uAberration * (BASE + KICK * uPulse + SWELL * sin(3.14159265 * uMix));
+  vec2 off = (uv - 0.5) * strength;
+  vec3 c = vec3(mono(uv + off).r, mono(uv).g, mono(uv - off).b);
   c += (hash(gl_FragCoord.xy + fract(uTime) * 97.0) - 0.5) * uGrain;
   outColor = vec4(c, 1.0);
 }

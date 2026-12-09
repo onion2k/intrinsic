@@ -3,15 +3,14 @@
  * read the colours from here too (src/palette.ts), so the page and the
  * picture cannot drift apart. Colours must stay #rgb or #rrggbb.
  *
- * Black and white with two accents held back for the turn, after the demo.
+ * Black and white only. Colour comes from the red, green and blue pulling
+ * apart in the picture (aberration), never from a token.
  * The typeface is a placeholder: no direction has been agreed yet, and the
  * system stack stands in until one is.
  */
 :root {
   --paper: #000000;
   --ink: #ffffff;
-  --accent-a: #ff4a1c;
-  --accent-b: #3d7bff;
 
   --font-text: system-ui, sans-serif;
   --font-display: system-ui, sans-serif;
@@ -27,6 +26,9 @@
   --rule: 1px;
   --focus: 3px;
   --measure: 34rem;
+  /* The chapter rail's width. The stage ends where the rail begins, so no
+     word is ever laid out under it. 44px is the smallest target WCAG AAA allows. */
+  --rail-width: 44px;
   /* How much scroll each chapter takes: the length of the film on the page. */
   --chapter-length: 220vh;
 }

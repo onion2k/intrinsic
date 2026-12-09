@@ -1,7 +1,10 @@
 // Discs in orbit about a centre, each flipping what it passes over, so the
 // figure keeps rewriting itself.
+// How far the text block bends the frame, in frame units.
+const float PULL = 0.18;
+
 void main() {
-  vec2 p = frameCoord();
+  vec2 p = frameCoord() + wordsPull() * PULL;
   float ink = fill(length(p) - 0.14 - 0.02 * (1.0 - uBeatPhase));
   float tone = 0.0;
   for (int i = 0; i < 7; i++) {
