@@ -1,6 +1,6 @@
 # Scrolljacked chapters, words in the shader, colour only as RGB split
 
-State: building, part 11 of 11.
+State: landed on main at bbcdeb9, 2026-12-09.
 
 ## Context
 
@@ -105,7 +105,7 @@ Your choices:
 - [x] 7. Page wiring: scrolljack, rail, live region, hash, CSS. Check: e2e criteria 1–6 and 11.
 - [x] 8. Test API additions and the fuzzer. Check: seeds 1–5 clean, and a lockout mutation caught.
 - [x] 9. AGENTS.md updated. Check: headings still complete.
-- [ ] 10. The pass: full check, fuzzer, mutations, performance against the parent, the look read.
+- [x] 10. The pass: full check, fuzzer, mutations, performance against the parent, the look read.
 
 ## Verification
 
