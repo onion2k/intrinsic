@@ -149,8 +149,8 @@ project's answers:
 
 Whether a change goes straight to the default branch or by PR is the
 remote's to say, by protecting the branch or not, and is read from it
-each time. There is no remote yet.
-
+each time. The remote is `origin`, https://github.com/onion2k/intrinsic,
+private.
 ## Who uses it
 
 Nothing pins it.
