@@ -1,6 +1,6 @@
 # Overnight: free scrolling, the torus wrap, checkerboards, colour, eight new chapters, words that move
 
-State: building, part 4 of 6.
+State: building, part 4 of 6 (its Ms), then 6.
 
 ## Context
 
@@ -43,7 +43,8 @@ Built on a local branch, `overnight`, from the crisp commit, a commit for each p
 - [x] 3. The four parameters, and the tone (frame, compose, palette, tokens). Check: unit tests (poses, shaders, timeline), holds pictured.
 - [ ] 4. Eight chapters and their hand-offs; Ms calibrated for every new pair (polished against a cut at t = 0.5); films read. Check: seams, glyphs, pop checks.
   Built and the desk films read (the fold first smeared, and now spreads as a ring from the centre; vortex's twirl eased to 0.35). The Ms wait for part 5, whose moving words change what the pop checks read.
-- [ ] 5. Words that move. Check: the words tests (clear of the rail, 35% ink, glyphs), a new test that each block sits in its place, the films.
+- [x] 5. Words that move. Check: the words tests (clear of the rail, 35% ink, glyphs), a new test that each block sits in its place, the films.
+  Built without the chapter number: the house rules for websites name numbered section labels as a default to avoid. The glyph test found the tones' edge inks under 7:1 on their paper; they were lifted, and a unit test holds 7:1.
 - [ ] 6. The pass: full check, fuzzer, frames against the crisp commit, look at desk and phone; AGENTS.md.
 
 ## Not reachable here

@@ -9,7 +9,7 @@ import { sceneTime, type Frame } from "../timeline/timeline";
 import compose from "./shaders/compose.frag?raw";
 import { handoffSource, holdSource } from "./sources";
 import vertex from "./shaders/fullscreen.vert?raw";
-import { createWords, type Rect, type Words } from "./words";
+import { createWords, driftBetween, type Rect, type Words } from "./words";
 
 export type { Rect };
 
@@ -236,6 +236,8 @@ export function createWebGL2Renderer(
       gl.uniform1f(uniform(gl, p, "uSeedB"), f.nextSeed);
       gl.uniform1f(uniform(gl, p, "uT"), f.mix);
       bindWords(p, "uWordsB", 3, f.chapterIndex + 1);
+      const drift = driftBetween(words.rect(f.chapterIndex), words.rect(f.chapterIndex + 1), canvas.clientWidth || width, canvas.clientHeight || height);
+      gl.uniform2f(uniform(gl, p, "uDrift"), drift[0], drift[1]);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };

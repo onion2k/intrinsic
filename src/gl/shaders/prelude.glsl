@@ -26,6 +26,7 @@ uniform float uLocalB;
 uniform float uSeedB;
 uniform sampler2D uWordsB;
 uniform float uT;         // 0..1 through the hand-off
+uniform vec2 uDrift;      // how far the words travel through the hand-off, in 0..1 of the picture (y up)
 
 out vec4 outColor;
 
@@ -163,16 +164,22 @@ float halo(sampler2D w) {
   return texture(w, wordsUv()).g;
 }
 
+// The same, with the block carried by a shift in 0..1 of the picture (a hand-off's drift).
+float halo(sampler2D w, vec2 shift) {
+  return texture(w, wordsUv() - shift).g;
+}
+
 // The glyphs melting from one chapter's into the next's as the stage s goes
 // 0 to 1. Each chapter's own letters stay whole at its end (A's fade out over
 // 0.3 to 0.55 of the stage, B's in over 0.45 to 0.7, so never both at full
 // strength), which is exactly each chapter's own at s = 0 and 1. Only around
 // the middle a blurred copy of each is mixed as a field and cut again, so the
 // letters swell and run into the others, and settle, instead of doubling.
-float meltGlyphs(sampler2D a, sampler2D b, float s) {
-  vec2 uv = wordsUv();
-  float plain = max(texture(a, uv).r * (1.0 - ramp(s, 0.3, 0.55)), texture(b, uv).r * ramp(s, 0.45, 0.7));
-  float soft = mix(textureLod(a, uv, 1.5).r, textureLod(b, uv, 1.5).r, ramp(s, 0.3, 0.7));
+// Each block is read where its drift has carried it (shiftA, shiftB), so a block melts as it moves.
+float meltGlyphs(sampler2D a, sampler2D b, float s, vec2 shiftA, vec2 shiftB) {
+  vec2 ua = wordsUv() - shiftA, ub = wordsUv() - shiftB;
+  float plain = max(texture(a, ua).r * (1.0 - ramp(s, 0.3, 0.55)), texture(b, ub).r * ramp(s, 0.45, 0.7));
+  float soft = mix(textureLod(a, ua, 1.5).r, textureLod(b, ub, 1.5).r, ramp(s, 0.3, 0.7));
   float melted = smoothstep(-0.04, 0.04, soft - 0.32);
   float weight = ramp(s, 0.3, 0.45) * (1.0 - ramp(s, 0.55, 0.7));
   return mix(plain, melted, weight) * uGlyphs;

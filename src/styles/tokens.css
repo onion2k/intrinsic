@@ -6,7 +6,8 @@
  * The page, and the film's first chapters, are black and white: their colour
  * comes only from the red, green and blue pulling apart (aberration). Later
  * chapters may name a tone (src/content/timeline.ts): a dark paper and an ink
- * that changes from the centre (ink) to the edge (ink2), each said here.
+ * that changes from the centre (ink) to the edge (ink2), each said here. The words are drawn
+ * in whichever ink is under them, so both inks are at least 7:1 on their paper.
  * The typeface is a placeholder: no direction has been agreed yet, and the
  * system stack stands in until one is.
  */
@@ -16,28 +17,29 @@
 
   --tone-ember-paper: #1a0600;
   --tone-ember-ink: #ffb000;
-  --tone-ember-ink2: #ff3b1f;
+  --tone-ember-ink2: #ff725e;
   --tone-violet-paper: #0b0420;
   --tone-violet-ink: #f2e9ff;
-  --tone-violet-ink2: #8a4dff;
+  --tone-violet-ink2: #b28aff;
   --tone-sea-paper: #00141c;
   --tone-sea-ink: #7ff7e0;
-  --tone-sea-ink2: #0a84ff;
+  --tone-sea-ink2: #4fa6ff;
   --tone-acid-paper: #050805;
   --tone-acid-ink: #d7ff3a;
   --tone-acid-ink2: #19ff9c;
   --tone-rose-paper: #1c0410;
   --tone-rose-ink: #ffd6e8;
-  --tone-rose-ink2: #ff2d78;
+  --tone-rose-ink2: #ff6ca0;
   --tone-dusk-paper: #120a2a;
   --tone-dusk-ink: #ffc38a;
-  --tone-dusk-ink2: #ff4fa3;
+  --tone-dusk-ink2: #ff6fb4;
 
   --font-text: system-ui, sans-serif;
   --font-display: system-ui, sans-serif;
 
   --step-0: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
   --step-1: clamp(1.25rem, 1.1rem + 0.75vw, 1.6rem);
+  --step-2: clamp(1.9rem, 1.3rem + 2.4vw, 3.4rem);
   --step-3: clamp(2.2rem, 1.6rem + 3vw, 4.5rem);
 
   --space-s: 0.75rem;

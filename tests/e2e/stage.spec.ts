@@ -490,7 +490,7 @@ test("at every hold the words are drawn, and the block is mostly paper", async (
 // The words are laid out inside the stage, never under the rail: at 320px
 // the rail once covered the end of each line.
 // The words are drawn inside the picture, on a paper halo, and nothing else: the figure runs
-// straight under them. Below the block (beside it on a phone is off the screen), past the
+// straight under them. Below the block, or above it where it sits low (beside it on a phone is off the screen), past the
 // halo's reach (its padding and blur are three em, under 64 px at both widths), the picture
 // with the words is the
 // picture without them, point for point, in every chapter. A push round the words bent the
@@ -500,9 +500,12 @@ test("the figure is not bent round the words", async ({ page }) => {
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
     const shortSide = Math.min(innerWidth, innerHeight);
+    const stageHeight = document.querySelector<HTMLCanvasElement>("#stage")!.clientHeight;
     return api.chapters.map((id) => {
       const w = api.wordsRect(id);
-      const beside = { x: w.x, y: w.y + w.height + 64, width: w.width, height: 0.1 * shortSide };
+      const band = 0.1 * shortSide;
+      const below = w.y + w.height + 64;
+      const beside = { x: w.x, y: below + band <= stageHeight ? below : w.y - 64 - band, width: w.width, height: band };
       api.seek(api.holdPosition(id));
       const on = api.measureRect(beside)!.values;
       api.setWords(false);
@@ -512,6 +515,34 @@ test("the figure is not bent round the words", async ({ page }) => {
     });
   });
   for (const c of r) expect(c.differ, `${c.id}: points below the words that the words change (all: ${JSON.stringify(r)})`).toBe(0);
+});
+
+// Each chapter's words sit in the place its section names, so the words move from chapter to
+// chapter: at a desk's width, left and right in their halves and top, middle and bottom in their
+// thirds; on a phone, top, middle and bottom alone (one column). Neighbours are in different places.
+test("every chapter's words sit in their own place", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const stage = document.querySelector<HTMLCanvasElement>("#stage")!;
+    return {
+      w: stage.clientWidth,
+      h: stage.clientHeight,
+      blocks: api.chapters.map((id) => ({
+        id,
+        place: document.querySelector<HTMLElement>(`[data-chapter="${id}"]`)!.dataset.place ?? "",
+        rect: api.wordsRect(id),
+      })),
+    };
+  });
+  const wide = r.w >= 700;
+  r.blocks.forEach(({ id, place, rect }, i) => {
+    const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
+    const third = place.startsWith("top") ? 0 : place.startsWith("middle") ? 1 : 2;
+    expect(Math.floor((3 * cy) / r.h), `${id} (${place}): its third, top to bottom`).toBe(third);
+    if (wide) expect(cx > r.w / 2, `${id} (${place}): its half`).toBe(place.endsWith("right"));
+    if (i > 0) expect(place, `${id}: a place of its own, not its neighbour's`).not.toBe(r.blocks[i - 1]!.place);
+  });
 });
 
 test("every chapter's words sit clear of the rail", async ({ page }) => {

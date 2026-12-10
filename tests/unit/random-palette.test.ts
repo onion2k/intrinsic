@@ -56,3 +56,27 @@ describe("tones", () => {
     expect(() => toneOf({ chapter: { tone: "nope" }, next: null, mix: 0 }, palette)).toThrow(/"nope"/);
   });
 });
+
+describe("the tones' contrast", () => {
+  // The words are drawn in whichever ink is under them, so each ink is held at 7:1 on its paper
+  // (WCAG AAA for text), read from the tokens themselves.
+  const css = Object.values(import.meta.glob<string>("/src/styles/tokens.css", { query: "?raw", import: "default", eager: true }))[0]!;
+  const token = (name: string) => parseHex(new RegExp(`--${name}:\\s*(#[0-9a-f]+);`, "i").exec(css)![1]!);
+  const luminance = (c: readonly number[]) => {
+    const lin = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!;
+  };
+  const ratio = (a: readonly number[], b: readonly number[]) => {
+    const [lo, hi] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+  const names = [...css.matchAll(/--tone-([a-z]+)-paper/g)].map((m) => m[1]!);
+  it("has tones to check", () => expect(names.length).toBeGreaterThanOrEqual(6));
+  for (const name of names) {
+    it(`${name}: both inks at least 7:1 on its paper`, () => {
+      const paper = token(`tone-${name}-paper`);
+      expect(ratio(token(`tone-${name}-ink`), paper)).toBeGreaterThanOrEqual(7);
+      expect(ratio(token(`tone-${name}-ink2`), paper)).toBeGreaterThanOrEqual(7);
+    });
+  }
+});
