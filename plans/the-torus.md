@@ -1,6 +1,6 @@
 # The torus: halftone to a solid, onto its skin, and back to geometry
 
-State: building, part 6 of 6.
+State: landed on main at 013471a, 2026-12-10.
 ## Context
 
 You asked for something after the demo's halftone turning into a 3D torus and back to geometry, "maybe more than one thing". Your choices (2026-12-10):
