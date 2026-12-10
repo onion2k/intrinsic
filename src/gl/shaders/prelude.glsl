@@ -35,7 +35,6 @@ const float TAU = 6.28318530718;
 struct Side {
   float local; // 0..1 through the chapter
   float seed;  // 0..1, per chapter
-  vec2 pull;   // the text block's push on the frame, from wordsPull()
 };
 
 // Centred coordinates in which the short side of the screen runs -1..1.
@@ -164,19 +163,6 @@ float halo(sampler2D w) {
   return texture(w, wordsUv()).g;
 }
 
-// Which way, and how hard, the text block pushes the frame: the slope of
-// the halo from four samples a good way out, pointing away from the block,
-// in frame units (a unit is half the short side). Zero far from the block
-// and deep inside it, so a scene may add it to its coordinates.
-vec2 wordsPull(sampler2D w) {
-  float shortSide = min(uResolution.x, uResolution.y);
-  vec2 d = vec2(0.12 * shortSide) / uResolution;
-  vec2 uv = wordsUv();
-  float dx = texture(w, uv + vec2(d.x, 0.0)).g - texture(w, uv - vec2(d.x, 0.0)).g;
-  float dy = texture(w, uv + vec2(0.0, d.y)).g - texture(w, uv - vec2(0.0, d.y)).g;
-  return -vec2(dx, dy);
-}
-
 // The glyphs melting from one chapter's into the next's as the stage s goes
 // 0 to 1. Each chapter's own letters stay whole at its end (A's fade out over
 // 0.3 to 0.55 of the stage, B's in over 0.45 to 0.7, so never both at full
@@ -197,32 +183,28 @@ float meltGlyphs(sampler2D a, sampler2D b, float s) {
 // The five scenes are not five pictures but one, posed five ways, so that each
 // is a small step from its neighbours and a hand-off is the pose moving one
 // parameter at a time. A scene's file is its pose (a constant, held equal to
-// src/scenes/poses.ts by a test) and what it adds of its own: the mass in the
-// rings, the bodies in orbit and in the tunnel. Three things are shared by every
+// src/scenes/poses.ts by a test). Two things are shared by every
 // chapter so that they read the same in each, and never start again at a
-// hand-off: the slow turn, the beat's pulse and the words' push on the frame.
+// hand-off: the slow turn and the beat's pulse. The words are drawn over the
+// figure on their halo, and bend nothing.
 
 struct Pose {
   float shape;    // the measure of distance: 0 round, 1 square, 2 triangle, evenly between
   float cross;    // the crossing bands' duty: 0 none, 0.5 cuts the bands into a board
   float rounding; // cells from square (0) to dots (1); above 0 the figure is a screen of cells
-  float tone;     // the dots' sizes follow the bodies: 0 not at all, 1 fully
+  float tone;     // the dots' sizes follow the wave: 0 not at all, 1 fully
   float polar;    // the coordinates, flat (0) to log-polar (1): a tunnel
   float scale;    // bands to the frame unit (the tunnel's radial density is a sixth of it)
   float aspect;   // the angular bands round a turn, in the tunnel
-  float fall;     // the bodies: 0 orbit the centre, 1 fall inward along the tunnel
-  float mass;     // the mass: its lean on the bands, their slide and its disc; 0 is none
-  float swell;    // the board swelling around the weight at its centre
+  float swell;    // the board swelling round its centre
   float flow;     // the tunnel flowing at the clock (1) or standing at where it was when the move began (0)
   float spiral;   // the angle gaining depth, so a tunnel's cells lean into arms: 0 none, 1 clear arms
   float echo;     // the bands again, a little denser, flipped over the first's in moire: 0 absent
-  float solid;    // the dots' sizes follow a lit, turning torus in place of the bodies: 0 not at all, 1 fully
+  float solid;    // the dots' sizes follow a lit, turning torus in place of the wave: 0 not at all, 1 fully
   float skin;     // the screen's cells lie on the torus's surface: 0 flat, 1 wrapped round it
   float tilt;     // the torus seen three-quarter (0) or face-on, down its axis (1)
 };
 
-// How far the words push the frame, the same in every chapter.
-const float PULL = 0.3;
 const float TURN_RATE = 0.08;       // radians a second
 const float CELL = 2.0;             // screen cells to a band
 
@@ -235,28 +217,20 @@ float figureTurn(Side s) {
   return TURN_RATE * uTime + s.seed;
 }
 
-vec2 massAt(Side s, float mass) {
-  return mass * 0.45 * vec2(cos(uTime * 0.37 + s.seed * TAU), sin(uTime * 0.29));
-}
+// The wave the dots' sizes follow (tone): crests of big dots travelling through the screen, read
+// at each cell's centre (`qc`, the cell's own coordinates) so a dot is one size. Flat it is a
+// broad sweep crossing the screen on the diagonal; wrapped into the tunnel (polar) the crests
+// lean round its angle into three spiral arms running down it. They swell a little on the beat.
+const float WAVE_LEN = 3.0;   // bands from crest to crest
+const float WAVE_RATE = 0.25; // crests a second
 
-// The bodies: a centre disc and seven about it, each flipping what it
-// overlaps. They orbit it (fall 0) or fall inward along a tunnel (fall 1),
-// shrinking as they go, and the centre disc becomes the tunnel's far end.
-float bodies(vec2 p, Side s, float fall) {
-  float centre = mix(0.14 + pulse(), 0.03, fall);
-  float f = fDisc(p, vec2(0.0), centre);
-  for (int i = 0; i < 7; i++) {
-    float fi = float(i);
-    float a = uTime * (0.25 + 0.07 * fi) * (mod(fi, 2.0) * 2.0 - 1.0) + fi * 2.4 + s.seed * TAU;
-    float orbitR = 0.22 + 0.13 * fi * (0.6 + 0.4 * s.local);
-    float size = 0.1 + 0.08 * hash11(fi, s.seed);
-    // Falling: a body goes from the rim to the far end in about fourteen seconds, and is new again.
-    float ph = fract(uTime * 0.07 + fi * 0.143 + s.seed);
-    float fallR = 1.1 * exp(-3.0 * ph);
-    float fallSize = size * fallR / 0.5 * smoothstep(0.0, 0.08, ph);
-    f = fXor(f, fDisc(p, mix(orbitR, fallR, fall) * vec2(cos(a), sin(a)), mix(size + pulse() * 0.5, fallSize, fall)));
-  }
-  return f;
+float waveAt(vec2 qc, float polar) {
+  float flatM = dot(qc, vec2(0.7071));
+  // Three arms round the tunnel: its angle runs `aspect` (24) bands round, and 24 x 0.375 is
+  // three crests, a whole number, so the arms meet across the angle's seam.
+  float deepM = qc.x + 0.375 * qc.y;
+  float c = cos(TAU * (mix(flatM, deepM, polar) / WAVE_LEN - uTime * WAVE_RATE));
+  return smoothstep(-0.3, 0.9, c);
 }
 
 // The tunnel: depth runs in cells of the screen, an e-fold of radius being `aspect` over
@@ -267,9 +241,10 @@ const float TUNNEL_RATE = 0.5;
 // the flat one they sweep the fewest bands (the two agree near a radius of 0.6). A whole number
 // of bands, so the cells' checker is the same.
 const float TUNNEL_SHIFT = 7.0;
-// The bands' slow breathing, in bands, and how fast.
-const float BREATH = 2.0;
-const float BREATH_RATE = 0.3;
+// The inked rims of the face-on torus: half their width, and how far their middle sits out from
+// the torus's edge (towards the cover's half cell, 0.031, which is where the rings crowd most).
+const float RIM_HALF = 0.026;
+const float RIM_OUT = 0.012;
 // Cells of angle the tunnel's angle gains for each cell of depth at spiral 1: the arms' lean.
 const float SPIRAL_K = 1.5;
 // The triangle's measure runs from the corners, so its bands are scaled to be about as dense
@@ -370,7 +345,7 @@ float board(float phase, float dphase, float across, float dacross, float gap) {
   return f + (1.0 - k) * (clamp(plain, -edge, edge) - clamp(f, -edge, edge));
 }
 
-// The figure at a point of the frame (the words' push already added) in a pose.
+// The figure at a point of the frame in a pose.
 float figure(vec2 p, Pose P, Side s) {
   // The board's swell around its centre, then the figure's own coordinates: the flat screen,
   // turning, or the same screen wrapped about the centre (polar), and every step between, by
@@ -412,32 +387,21 @@ float figure(vec2 p, Pose P, Side s) {
   q = mix(q, T.q, onSkin);
   q2 = mix(q2, T.q2, onSkin);
   vec2 dq = min(max(fwidth(q), vec2(1e-5)), max(fwidth(q2), vec2(1e-5)));
-  // Where the words flatten the picture (the push cancelling the frame's own steps) a cell is
-  // stretched without end, and shows as a smear. How much the frame is squeezed there is how far
-  // p moves across a pixel against a pixel itself: where it is under half, the figure
-  // gives way to paper, which is the colour of the halo it meets.
-  vec2 dp = max(fwidth(p), vec2(1e-5));
-  float squeeze = max(dp.x, dp.y) / pixelSize();
-  float hole = 1.0 - smoothstep(0.3, 0.7, squeeze);
   float perCell = max(max(dq.x, dq.y), 0.1 * P.scale * pixelSize());
 
   if (P.rounding > 0.0 || P.tone > 0.0) {
     // A screen: a dot (or a square cell) at each cell's centre, ink on every other cell as in a
-    // board, its size coming to follow the bodies where it stands, seen through a grading about a cell wide.
+    // board, its size coming to follow the wave (or the torus's light) where it stands.
     vec2 u = CELL * q + 0.5;
     vec2 cell = floor(u);
     float inked = 1.0 - mod(abs(cell.x + cell.y), 2.0);
     float cellFrame = pixelSize() / (CELL * perCell);
-    float g = 0.7 * cellFrame;
-    float bd = bodies(p, s, P.fall);
-    // A body shows only through cells that the words' push has not stretched (through such a cell it
-    // is a white smear: the push is where its strength, which is smooth, is not small) and that are
-    // not much bigger than a cell of the flat screen (as the wrap makes them part way): there the
-    // dots keep their plain size. The push's strength is used and not how far the frame is
-    // squeezed (above), because that is read across a pair of pixels and the edge it makes is noisy.
-    float shown = (1.0 - smoothstep(0.1, 0.4, length(s.pull))) * (1.0 - smoothstep(2.4, 3.2, cellFrame * CELL * P.scale));
-    float target = mix(0.2, 0.72, smoothstep(-g, g, bd) * shown);
-    // The torus's light in place of the bodies: big dots where it is lit, small in its shadow,
+    // The wave shows only through cells not much bigger than a cell of the flat screen (as the
+    // wrap makes them part way): there the dots keep their plain size.
+    float shown = 1.0 - smoothstep(2.4, 3.2, cellFrame * CELL * P.scale);
+    float w = waveAt(cell / CELL, P.polar);
+    float target = mix(0.15, 0.48 + pulse(), w * shown);
+    // The torus's light in place of the wave: big dots where it is lit, small in its shadow,
     // smaller off it, so a doughnut stands out of the screen as in print.
     // On the flat screen the light is read at the cell's centre, as a halftone is made: a dot is
     // one size, and the torus's edge falls between dots, never through one. On its skin the
@@ -460,23 +424,18 @@ float figure(vec2 p, Pose P, Side s) {
     // the tunnel or onto the torus's skin.
     float wrap = smoothstep(0.0, 0.4, 4.0 * max(P.polar * (1.0 - P.polar), onSkin * (1.0 - onSkin)));
     size = min(size, mix(1.0, 0.04 / cellFrame, wrap));
-    float dots = fHalftone(u, size, P.rounding, CELL * perCell);
-    // Where the dots have swollen into a body, the body's own outline closes them: a smooth edge
-    // in place of a cluster of lobes. It is out of reach (a field far below 0) until the dots are
-    // fully following the bodies, where they are shown, and where a cell is big enough to be a dot.
-    float solid = mix(bd * shown, -1.0, P.solid) - 0.15 * g - (1.0 - haze) - (1.0 - smoothstep(0.85, 1.0, P.tone));
-    return mix(bound(fUnion(dots, solid)), -0.08, hole);
+    return bound(fHalftone(u, size, P.rounding, CELL * perCell));
   }
 
-  // Bands: the measure of distance (round to square, flat to the tunnel's depth), bent in by
-  // the mass and breathed by it, cut by a crossing set of bands whose duty makes the board.
+  // Bands: the measure of distance (round to square, flat to the tunnel's depth), cut by a
+  // crossing set of bands whose duty makes the board.
   float sq = clamp(P.shape, 0.0, 1.0);
   float tri = clamp(P.shape - 1.0, 0.0, 1.0);
-  float measure = mix(mix(flatMeasure(flatQ, sq, tri), bandDepth, P.polar), q.y, onSkin);
-  vec2 mass = massAt(s, P.mass);
-  float lean = P.mass * 0.35 / (length(p - mass) + 0.3) * (1.0 + 3.0 * s.local);
-  float breath = P.mass * BREATH * sin(uTime * BREATH_RATE);
-  float phase = measure - lean - breath;
+  // On the torus the rings are its own coordinate, T.q.y, and not q.y: by here q.y is already
+  // mixed with the tunnel's angle, which jumps by a whole turn at nine o'clock, and part way
+  // off the skin a part of that jump is a part of a band: the rings broke along a line there.
+  float measure = mix(mix(flatMeasure(flatQ, sq, tri), bandDepth, P.polar), T.q.y, onSkin);
+  float phase = measure;
   float across = mix(mix(min(abs(q.x), abs(q.y)), q.y, P.polar), q.x, onSkin);
   float acrossW = mix(mix(max(fwidth(across), 1e-5), dq.y, P.polar), dq.x, onSkin);
   float gap = 1.08 * P.cross - 0.04;
@@ -502,16 +461,26 @@ float figure(vec2 p, Pose P, Side s) {
   // plain field with the flipped one instead flashed edges everywhere half way.
   if (P.echo > 0.0) {
     vec2 flatQ2 = flatQ * (ECHO_RATIO + ECHO_BEAT * sin(uTime * ECHO_RATE));
-    float phase2 = mix(flatMeasure(flatQ2, sq, tri), bandDepth, P.polar) - lean - breath;
+    float phase2 = mix(flatMeasure(flatQ2, sq, tri), bandDepth, P.polar);
     f = fXor(f, fStripesW(phase2, 0.5 * P.echo, max(fwidth(phase2), 1e-5)));
   }
-  float m = P.mass;
-  float disc = fDisc(p, mass, (0.22 + pulse()) * m - 0.6 * (1.0 - m) * (1.0 - m) * (1.0 - m));
-  return mix(bound(fXor(f, disc)), -0.08, hole);
+  // Face-on, the torus's rims are circles (radius TORUS_R - TORUS_TUBE and + TORUS_TUBE), and at
+  // each the rings meet badly: its cover mixes the flat rings' measure into its own over half a
+  // cell outward, and inside, the tube turns away from the eye, where the march's coordinate is
+  // noisy at a grazing angle, so the rings crowd into speckled hairlines. Each rim is inked
+  // instead, as print outlines a solid: a ring a little wider than that strip, grown from
+  // nothing as the torus comes face-on, so it never appears in a jump.
+  float face = P.skin * P.solid * smoothstep(0.9, 1.0, P.tilt);
+  if (face > 0.0) {
+    float r = length(ps);
+    float inner = TORUS_R - TORUS_TUBE - RIM_OUT, outer = TORUS_R + TORUS_TUBE + RIM_OUT;
+    f = fUnion(f, face * RIM_HALF - min(abs(r - inner), abs(r - outer)));
+  }
+  return bound(f);
 }
 
-// The two chapters' sides a hand-off draws one figure through: the turn's seed, the
-// scene's course and the words' push all run from one to the other, so none of them restarts.
+// The two chapters' sides a hand-off draws one figure through: the turn's seed and the
+// scene's course run from one to the other, so neither restarts.
 Side sideBetween(Side a, Side b, float t) {
-  return Side(mix(a.local, b.local, t), mix(a.seed, b.seed, t), mix(a.pull, b.pull, t));
+  return Side(mix(a.local, b.local, t), mix(a.seed, b.seed, t));
 }

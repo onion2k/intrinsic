@@ -10,5 +10,5 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose P = A;
   P.skin = mix(A.skin, B.skin, ramp(t, 0.0, 1.0));
   Side s = sideBetween(a, b, t);
-  return figure(p0 + s.pull * PULL, P, s);
+  return figure(p0, P, s);
 }

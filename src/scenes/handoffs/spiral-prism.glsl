@@ -17,5 +17,5 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   P.flow = mix(A.flow, B.flow, ramp(t, 0.85, 0.87));
   P.shape = mix(A.shape, B.shape, ramp(t, 0.87, 1.0));
   Side s = sideBetween(a, b, t);
-  return figure(p0 + s.pull * PULL, P, s);
+  return figure(p0, P, s);
 }

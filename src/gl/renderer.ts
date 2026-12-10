@@ -35,6 +35,8 @@ export interface Measure {
   readonly chromaticShare: number;
   /** The grid's brightness samples, 16 by 16, row by row from the bottom. */
   readonly values: readonly number[];
+  /** The same points' red, green and blue, 0..1, three to a point, in the same order. */
+  readonly rgb: readonly number[];
 }
 
 export interface Renderer {
@@ -181,6 +183,7 @@ export function createWebGL2Renderer(
     const n = 16;
     const px = new Uint8Array(4);
     const values: number[] = [];
+    const rgb: number[] = [];
     let chroma = 0;
     let chromatic = 0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -191,6 +194,7 @@ export function createWebGL2Renderer(
         gl.readPixels(sx, sy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         const r = px[0]! / 255, g = px[1]! / 255, b = px[2]! / 255;
         values.push((r + g + b) / 3);
+        rgb.push(r, g, b);
         const gap = Math.max(r, g, b) - Math.min(r, g, b);
         chroma = Math.max(chroma, gap);
         if (gap > 0.1) chromatic++;
@@ -198,7 +202,7 @@ export function createWebGL2Renderer(
     }
     const mean = values.reduce((s, v) => s + v, 0) / values.length;
     const spread = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
-    return { mean, spread, chroma, chromaticShare: chromatic / values.length, values };
+    return { mean, spread, chroma, chromaticShare: chromatic / values.length, values, rgb };
   };
 
   // Words for a chapter; the scenes use unit 2 for A and 3 for B, the compose pass 0.

@@ -3,8 +3,8 @@
 // t = 0 every part of this is chapter A's hold, and at t = 1 chapter B's.
 void main() {
   vec2 p = frameCoord();
-  Side a = Side(uLocalA, uSeedA, wordsPull(uWordsA));
-  Side b = Side(uLocalB, uSeedB, wordsPull(uWordsB));
+  Side a = Side(uLocalA, uSeedA);
+  Side b = Side(uLocalB, uSeedB);
   float s = stage(p, uT);
   float haloMix = mix(halo(uWordsA), halo(uWordsB), s);
   float ink = fill(handoff(p, a, b, uT)) * (1.0 - haloMix);

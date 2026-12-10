@@ -22,17 +22,18 @@ describe("shaders", () => {
   it("offers the figure, and a hand-off what it moves it through", () => {
     const text = (name: string) => Object.entries(files).find(([f]) => f.endsWith(name))![1];
     const prelude = text("prelude.glsl");
-    for (const fn of ["float figure(vec2 p, Pose P, Side s)", "float bodies(vec2 p, Side s, float fall)", "Side sideBetween(Side a, Side b, float t)", "float fHalftone(vec2 q, float size, float roundness, float perPixel)", "float fNgon(vec2 p, float sides)"]) {
+    for (const fn of ["float figure(vec2 p, Pose P, Side s)", "float waveAt(vec2 qc, float polar)", "Side sideBetween(Side a, Side b, float t)", "float fHalftone(vec2 q, float size, float roundness, float perPixel)", "float fNgon(vec2 p, float sides)"]) {
       expect(prelude, fn).toContain(fn);
     }
-    // Shared by every chapter: the words' push, the slow turn, the beat's pulse.
-    for (const shared of ["const float PULL", "float figureTurn(Side s)", "float pulse()"]) expect(prelude, shared).toContain(shared);
+    // Shared by every chapter: the slow turn, the beat's pulse. The words push nothing.
+    for (const shared of ["float figureTurn(Side s)", "float pulse()"]) expect(prelude, shared).toContain(shared);
+    for (const gone of ["PULL", "wordsPull", "pull;"]) expect(prelude, gone).not.toContain(gone);
   });
   it("draws every scene through the figure, as a pose of its own", () => {
     for (const [file, text] of Object.entries(files)) {
       if (!/\/src\/scenes\/[a-z]+\.frag$/.test(file)) continue;
       expect(text, file).toMatch(/const Pose POSE_[A-Z]+ = Pose\(/);
-      expect(text, file).toMatch(/figure\(p0 \+ s\.pull \* PULL, POSE_[A-Z]+, s\)/);
+      expect(text, file).toMatch(/figure\(p0, POSE_[A-Z]+, s\)/);
     }
   });
 });

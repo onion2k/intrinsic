@@ -53,9 +53,11 @@ Nothing writes a baseline yet: there are none.
   texture per chapter (glyphs red, a blurred halo green, mips for the melt). A
   WebGPU renderer would meet the same `Renderer` interface.
 - **The figure and the poses:** `figure(p, Pose, Side)` in
-  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is sixteen numbers
-  (`shape`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `fall`,
-  `mass`, `swell`, `flow`, `spiral`, `echo`, `solid`, `skin`, `tilt`). The last three
+  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is fourteen numbers
+  (`shape`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `swell`, `flow`,
+  `spiral`, `echo`, `solid`, `skin`, `tilt`). `tone` is how far the dots' sizes follow
+  `waveAt()`: a sweep across the flat screen (orbit), three spiral arms in the tunnel (turn),
+  read at each cell's centre and capped so a dot never runs into the next. The last three
   are the torus (`torusAt()`, ray-marched, and only where `solid` or `skin` is above 0):
   the dots following its light, the screen lying on its surface, and its tilt to face-on. `shape` is 0 round, 1 square, 2 triangle,
   evenly between. A parameter is mixed into the figure's coordinates or its measure,
@@ -63,7 +65,7 @@ Nothing writes a baseline yet: there are none.
   **slice table** (which parameter a hand-off moves, over which stretch of t);
   `tests/unit/poses.test.ts` holds it equal to the shaders' constants.
 - **Scenes:** `src/scenes/*.frag`: a `const Pose POSE_<SCENE>` and `field_<scene>(p,
-  Side s)` = `figure(p + s.pull * PULL, POSE, s)` (above 0 is ink, in frame units),
+  Side s)` = `figure(p, POSE, s)` (above 0 is ink, in frame units; the words bend nothing),
   no `main()`. The field library (`fStripes`, `fCheck`, `fDisc`, `fXor`, `fHalftone`,
   `bound`, `fill`) is in the prelude. Registered in `src/scenes/index.ts` by scene
   id (`rings`, `grid`, `orbit`, `shade`, `skin`, `slice`, `tunnel`, `drift`, `coil`,
@@ -192,7 +194,7 @@ failure names the seed and action (replay: `npx playwright test fuzz.spec.ts -g
 "seed 3"`). A seed in which a kind of action never ran fails.
 
 **Criteria's thresholds** (the wheel's 60 px, the swipe's 40 px, chroma 0.02
-and 0.2, the 20% chromatic share, the 35% ink in the text block, the glyph
+and 0.2, colour within 6 px of an edge, the 35% ink in the text block, the glyph
 share of 1%) live in `tests/e2e/stage.spec.ts` and `gesture.ts`, each with its
 reason beside it. The pass is `npm run check` green.
 

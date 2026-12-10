@@ -1,5 +1,5 @@
 // The one source of chance. Everything that varies between chapters (which
-// tiles flip first, where a mass starts) is drawn from a seed, so the same
+// tiles flip first, where the slow turn starts) is drawn from a seed, so the same
 // timeline gives the same film every run, and a picture test can hold it.
 
 /** A seeded generator returning floats in [0, 1). Mulberry32. */

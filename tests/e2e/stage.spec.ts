@@ -405,18 +405,42 @@ test("arrival and lattice stay black and white through every beat", async ({ pag
 });
 
 // Criterion 8: at turn, on a beat of the ambient clock (the playhead rests
-// on a hold), colour sits at edges, not across fields.
+// on a hold), colour sits at edges, not across fields. Colour comes only from
+// the red, green and blue copies of one paper-and-ink picture pulled apart, so
+// it shows only within the split's reach of an edge: on the beat at turn about
+// 4 px at the screen's sides (0.6 x (0.002 + 0.007) x half the frame). So each
+// point of the 16x16 grid with colour (a channel gap over 0.1) has an edge
+// within 6 px: the brightness 12 px square about it spreads (by over 0.1). A
+// tint across a field has none there. The share of points with colour is not
+// held: it is how many edges the picture has, and turn's dots have many (24%
+// of points, measured 2026-12-10, over the old limit of 20% set with the bodies).
 test("turn splits colour at edges on the beat", async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
     api.seek(api.holdPosition("turn"));
     for (let i = 0; i < 100 && !(api.state().beatPhase < 0.04); i++) api.step();
-    return { beatPhase: api.state().beatPhase, ...api.measure()! };
+    const m = api.measure()!;
+    const canvas = document.querySelector("canvas")!;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    const flat: { x: number; y: number; spread: number }[] = [];
+    let coloured = 0;
+    for (let i = 0; i < m.values.length; i++) {
+      const c = m.rgb.slice(3 * i, 3 * i + 3);
+      if (Math.max(...c) - Math.min(...c) <= 0.1) continue;
+      coloured++;
+      // The grid's point in the canvas's CSS pixels from its top left (the grid runs from the bottom).
+      const x = ((i % 16) + 0.5) / 16 * cw;
+      const y = ch - (Math.floor(i / 16) + 0.5) / 16 * ch;
+      const near = api.measureRect({ x: x - 6, y: y - 6, width: 12, height: 12 })!;
+      if (near.spread <= 0.1) flat.push({ x: Math.round(x), y: Math.round(y), spread: near.spread });
+    }
+    return { beatPhase: api.state().beatPhase, chroma: m.chroma, coloured, flat };
   });
   expect(r.beatPhase).toBeLessThan(0.04);
   expect(r.chroma).toBeGreaterThan(0.2);
-  expect(r.chromaticShare).toBeLessThan(0.2);
+  expect(r.coloured, "points with colour").toBeGreaterThan(0);
+  expect(r.flat, `coloured points with no edge within 6 px (of ${r.coloured})`).toEqual([]);
 });
 
 // With the clock stepped off the beat, the kick falls away at turn.
@@ -464,6 +488,31 @@ test("at every hold the words are drawn, and the block is mostly paper", async (
 
 // The words are laid out inside the stage, never under the rail: at 320px
 // the rail once covered the end of each line.
+// The words are drawn inside the picture, on a paper halo, and nothing else: the figure runs
+// straight under them. Below the block (beside it on a phone is off the screen), past the
+// halo's reach (its padding and blur are three em, under 64 px at both widths), the picture
+// with the words is the
+// picture without them, point for point, in every chapter. A push round the words bent the
+// figure out to 12% of the short side beyond the halo, and was taken out as clutter.
+test("the figure is not bent round the words", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const shortSide = Math.min(innerWidth, innerHeight);
+    return api.chapters.map((id) => {
+      const w = api.wordsRect(id);
+      const beside = { x: w.x, y: w.y + w.height + 64, width: w.width, height: 0.1 * shortSide };
+      api.seek(api.holdPosition(id));
+      const on = api.measureRect(beside)!.values;
+      api.setWords(false);
+      const off = api.measureRect(beside)!.values;
+      api.setWords(true);
+      return { id, differ: on.filter((v, i) => Math.abs(v - off[i]!) > 0.1).length / on.length };
+    });
+  });
+  for (const c of r) expect(c.differ, `${c.id}: points below the words that the words change (all: ${JSON.stringify(r)})`).toBe(0);
+});
+
 test("every chapter's words sit clear of the rail", async ({ page }) => {
   await open(page);
   for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
