@@ -33,7 +33,10 @@ try {
 // it is without script.
 if (renderer) document.documentElement.classList.add("has-stage");
 
-const palette = readPalette(getComputedStyle(document.documentElement));
+const palette = readPalette(
+  getComputedStyle(document.documentElement),
+  timeline.chapters.flatMap((c) => (c.tone ? [c.tone] : [])),
+);
 
 const resize = () => {
   if (!canvas || !renderer) return;

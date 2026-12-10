@@ -7,31 +7,47 @@
 // here, so a new order of chapters fails loudly rather than drawing a cut.
 // A new hand-off is added here and nowhere else.
 
-import coilSpiral from "./coil-spiral.glsl?raw";
+import bloomEcho from "./bloom-echo.glsl?raw";
+import coilLagoon from "./coil-lagoon.glsl?raw";
+import dazzleOrbit from "./dazzle-orbit.glsl?raw";
 import driftCoil from "./drift-coil.glsl?raw";
-import echoRings from "./echo-rings.glsl?raw";
-import gridOrbit from "./grid-orbit.glsl?raw";
+import echoTide from "./echo-tide.glsl?raw";
+import floorWhirl from "./floor-whirl.glsl?raw";
+import gridFloor from "./grid-floor.glsl?raw";
+import kaleidoDrift from "./kaleido-drift.glsl?raw";
+import lagoonSpiral from "./lagoon-spiral.glsl?raw";
 import orbitShade from "./orbit-shade.glsl?raw";
-import prismEcho from "./prism-echo.glsl?raw";
+import prismBloom from "./prism-bloom.glsl?raw";
 import ringsGrid from "./rings-grid.glsl?raw";
 import shadeSkin from "./shade-skin.glsl?raw";
 import skinSlice from "./skin-slice.glsl?raw";
 import sliceTunnel from "./slice-tunnel.glsl?raw";
-import spiralPrism from "./spiral-prism.glsl?raw";
-import tunnelDrift from "./tunnel-drift.glsl?raw";
+import spiralVortex from "./spiral-vortex.glsl?raw";
+import tideRings from "./tide-rings.glsl?raw";
+import tunnelKaleido from "./tunnel-kaleido.glsl?raw";
+import vortexPrism from "./vortex-prism.glsl?raw";
+import whirlDazzle from "./whirl-dazzle.glsl?raw";
 
 export const handoffs: Readonly<Record<string, string>> = {
   "rings>grid": ringsGrid,
-  "grid>orbit": gridOrbit,
+  "grid>floor": gridFloor,
+  "floor>whirl": floorWhirl,
+  "whirl>dazzle": whirlDazzle,
+  "dazzle>orbit": dazzleOrbit,
   "orbit>shade": orbitShade,
   "shade>skin": shadeSkin,
   "skin>slice": skinSlice,
   "slice>tunnel": sliceTunnel,
-  "tunnel>drift": tunnelDrift,
+  "tunnel>kaleido": tunnelKaleido,
+  "kaleido>drift": kaleidoDrift,
   "drift>coil": driftCoil,
-  "coil>spiral": coilSpiral,
-  "spiral>prism": spiralPrism,
-  "prism>echo": prismEcho,
-  "echo>rings": echoRings,
+  "coil>lagoon": coilLagoon,
+  "lagoon>spiral": lagoonSpiral,
+  "spiral>vortex": spiralVortex,
+  "vortex>prism": vortexPrism,
+  "prism>bloom": prismBloom,
+  "bloom>echo": bloomEcho,
+  "echo>tide": echoTide,
+  "tide>rings": tideRings,
 };
 export const handoffKeys: readonly string[] = Object.keys(handoffs);

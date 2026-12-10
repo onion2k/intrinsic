@@ -203,6 +203,10 @@ struct Pose {
   float solid;    // the dots' sizes follow a lit, turning torus in place of the wave: 0 not at all, 1 fully
   float skin;     // the screen's cells lie on the torus's surface: 0 flat, 1 wrapped round it
   float tilt;     // the torus seen three-quarter (0) or face-on, down its axis (1)
+  float persp;    // the plane laid as a floor and a ceiling running to a horizon: 0 flat, 1 fully
+  float twirl;    // the plane wound into a whirlpool about the centre: 0 none, 1 fully
+  float wobble;   // the plane under a moving ripple, as through water: 0 none, 1 fully
+  float kaleido;  // the plane folded into six mirrored wedges: 0 none, 1 fully
 };
 
 const float TURN_RATE = 0.08;       // radians a second
@@ -345,6 +349,51 @@ float board(float phase, float dphase, float across, float dacross, float gap) {
   return f + (1.0 - k) * (clamp(plain, -edge, edge) - clamp(f, -edge, edge));
 }
 
+// The four warps of the plane, each mixed into the position by its own amount, so a hand-off
+// moves the plane and never blends two pictures: the kaleidoscope's fold, the whirlpool, the
+// ripple, then the floor. Each is the identity at 0.
+const float KALEIDO_WEDGES = 6.0;
+const float KALEIDO_REACH = 2.0;   // past the corner of any screen, in frame units, so kaleido 1 folds all of it
+const float KALEIDO_RING = 0.3;    // the width of the ring the fold spreads by
+const float TWIRL_TURNS = 1.1;     // turns the whirlpool winds at its centre, at twirl 1
+const float TWIRL_REACH = 1.4;     // how fast the winding dies away with the radius
+const float WOBBLE_SIZE = 0.05;    // the ripple's height, in frame units
+const float WOBBLE_WAVES = 7.0;    // its waves across a frame unit
+const float WOBBLE_RATE = 0.9;     // radians of its phase a second
+const float FLOOR_DEPTH = 0.55;    // the floor's distance below the eye: how big its near cells are
+
+vec2 warpPlane(vec2 ps, Pose P) {
+  if (P.kaleido > 0.0) {
+    float wedge = TAU / KALEIDO_WEDGES;
+    float a = atan(ps.y, ps.x);
+    float f = abs(mod(a + 0.5 * wedge, wedge) - 0.5 * wedge);
+    // The fold spreads out from the centre as a ring: inside it the plane is folded, outside it
+    // is not, and only the ring's narrow width is between. Mixed evenly everywhere, every point
+    // half way across a mirror smeared into a torn blob.
+    float r = length(ps);
+    float reach = P.kaleido * (KALEIDO_REACH + KALEIDO_RING);
+    float folded = 1.0 - smoothstep(reach - KALEIDO_RING, reach, r);
+    ps = mix(ps, r * vec2(cos(f), sin(f)), folded);
+  }
+  if (P.twirl > 0.0) {
+    float r = length(ps);
+    float wind = P.twirl * TWIRL_TURNS * TAU * exp(-TWIRL_REACH * r) * (1.0 + 0.15 * sin(uTime * 0.5));
+    ps = rot(wind) * ps;
+  }
+  if (P.wobble > 0.0) {
+    vec2 w = vec2(sin(ps.y * WOBBLE_WAVES * 1.3 + uTime * WOBBLE_RATE), sin(ps.x * WOBBLE_WAVES - uTime * WOBBLE_RATE * 0.8));
+    ps += P.wobble * WOBBLE_SIZE * w;
+  }
+  if (P.persp > 0.0) {
+    // A floor below the eye and a ceiling above, meeting at the horizon across the middle: the
+    // plane's point seen at ps. Near the horizon its cells are smaller than a pixel, and the
+    // figure's floors on fwidth turn them to an even grey.
+    float z = FLOOR_DEPTH / max(abs(ps.y), 0.02);
+    ps = mix(ps, vec2(ps.x * z, z), P.persp);
+  }
+  return ps;
+}
+
 // The figure at a point of the frame in a pose.
 float figure(vec2 p, Pose P, Side s) {
   // The board's swell around its centre, then the figure's own coordinates: the flat screen,
@@ -352,6 +401,10 @@ float figure(vec2 p, Pose P, Side s) {
   // mixing the coordinates themselves. A wrap has a seam; the angle is taken two ways, with
   // the cut on opposite sides, and the smaller change across a pixel is the true one.
   vec2 ps = p / (1.0 + P.swell * (0.6 + 1.4 * s.local) * exp(-dot(p, p) * 2.2));
+  // The floor's horizon: its cells there are smaller than a pixel and alias into bars, so the
+  // plane fades to paper across it, a dark line where floor and ceiling meet (below).
+  float horizon = P.persp * (1.0 - smoothstep(0.02, 0.11, abs(ps.y)));
+  ps = warpPlane(ps, P);
   float turn = figureTurn(s);
   vec2 flatQ = rot(turn) * ps * P.scale;
   float rad = max(length(ps), 1e-3);
@@ -478,6 +531,7 @@ float figure(vec2 p, Pose P, Side s) {
   // noisy at a grazing angle, so the rings crowd into speckled hairlines. Each rim is inked
   // instead, as print outlines a solid: a ring a little wider than that strip, grown from
   // nothing as the torus comes face-on, so it never appears in a jump.
+  f = mix(f, -0.02, horizon);
   float face = P.skin * P.solid * smoothstep(0.9, 1.0, P.tilt);
   if (face > 0.0) {
     float r = length(ps);

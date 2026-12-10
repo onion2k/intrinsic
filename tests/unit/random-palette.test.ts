@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHex } from "../../src/palette";
+import { MONO, parseHex, readPalette, toneOf } from "../../src/palette";
 import { createRandom, hashSeed } from "../../src/timeline/random";
 
 describe("random", () => {
@@ -26,5 +26,33 @@ describe("parseHex", () => {
   it("refuses anything else by name", () => {
     expect(() => parseHex("red")).toThrow(/"red"/);
     expect(() => parseHex("rgb(0,0,0)")).toThrow(/not #rgb/);
+  });
+});
+
+describe("tones", () => {
+  const style = (tokens: Record<string, string>) => ({ getPropertyValue: (n: string) => tokens[n] ?? "" }) as unknown as CSSStyleDeclaration;
+  const tokens = { "--paper": "#000", "--ink": "#fff", "--tone-sea-paper": "#001020", "--tone-sea-ink": "#00ffcc", "--tone-sea-ink2": "#0066ff" };
+  const palette = readPalette(style(tokens), ["sea"]);
+  it("reads the plain paper and ink as mono, and each named tone from its three tokens", () => {
+    expect(palette.tones[MONO]).toEqual({ paper: [0, 0, 0], ink: [1, 1, 1], ink2: [1, 1, 1] });
+    expect(palette.tones.sea!.ink).toEqual([0, 1, 0.8]);
+    expect(palette.tones.sea!.ink2).toEqual([0, 0.4, 1]);
+  });
+  it("refuses a tone with a token missing, by its name", () => {
+    expect(() => readPalette(style(tokens), ["ember"])).toThrow(/Tone "ember"/);
+  });
+  it("draws a chapter with no tone in mono, and its own tone at rest", () => {
+    expect(toneOf({ chapter: {}, next: null, mix: 0 }, palette)).toBe(palette.tones[MONO]);
+    expect(toneOf({ chapter: { tone: "sea" }, next: null, mix: 0 }, palette)).toBe(palette.tones.sea);
+  });
+  it("mixes the two chapters' tones by the hand-off's t, exactly each at the ends", () => {
+    const at = (mix: number) => toneOf({ chapter: {}, next: { tone: "sea" }, mix }, palette);
+    expect(at(0)).toEqual(palette.tones[MONO]);
+    expect(at(1)).toEqual(palette.tones.sea);
+    expect(at(0.5).ink[0]).toBeCloseTo(0.5, 9);
+    expect(at(0.5).ink2[2]).toBeCloseTo(1, 9);
+  });
+  it("refuses a tone the palette does not have, by its name", () => {
+    expect(() => toneOf({ chapter: { tone: "nope" }, next: null, mix: 0 }, palette)).toThrow(/"nope"/);
   });
 });
