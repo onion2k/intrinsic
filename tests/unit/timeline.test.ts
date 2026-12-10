@@ -85,7 +85,7 @@ describe("timeline", () => {
   });
 
   it("gives the site's chapters their aberration", () => {
-    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.25, 0.6, 0.5, 0.5, 0.6, 0.8, 0.5, 0.4]);
+    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.25, 0.25, 0.25, 0.25, 0.6, 0.5, 0.5, 0.6, 0.8, 0.5, 0.4]);
   });
 
   it("refuses timelines that cannot be played, by name", () => {
@@ -117,9 +117,9 @@ describe("timeline", () => {
     }
   });
 
-  it("asks for exactly the site's nine hand-offs, in order", () => {
+  it("asks for exactly the site's twelve hand-offs, in order", () => {
     const keys = content.chapters.slice(0, -1).map((c, i) => handoffKeyOf(c, content.chapters[i + 1]!));
-    expect(keys).toEqual(["rings>grid", "grid>orbit", "orbit>tunnel", "tunnel>drift", "drift>coil", "coil>spiral", "spiral>prism", "prism>echo", "echo>rings"]);
+    expect(keys).toEqual(["rings>grid", "grid>orbit", "orbit>shade", "shade>skin", "skin>slice", "slice>tunnel", "tunnel>drift", "drift>coil", "coil>spiral", "spiral>prism", "prism>echo", "echo>rings"]);
   });
 
   it("makes a frame at a hand-off's t, with both chapters, whatever t is", () => {

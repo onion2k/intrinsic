@@ -34,8 +34,9 @@ describe("the poses", () => {
   });
 });
 
-// The first four chapters were drawn before the figure learned to spiral or echo, and
-// must go on being exactly the pictures they were: spiral and echo are 0 in each.
+// The first four chapters were drawn before the figure learned to spiral or echo, and the
+// ten before the torus, and must go on being exactly the pictures they were: those
+// abilities are 0 in each, so the figure never reaches the code that draws them.
 describe("the figure's later abilities", () => {
   it("are off in the chapters that came before them", () => {
     for (const id of ["rings", "grid", "orbit", "tunnel"]) {
@@ -43,7 +44,12 @@ describe("the figure's later abilities", () => {
       expect(poses[id]!.echo, id).toBe(0);
     }
   });
-  it("are the last two fields of the pose", () => {
-    expect(poseFields.slice(-2)).toEqual(["spiral", "echo"]);
+  it("leave the torus off in the chapters drawn before it", () => {
+    for (const id of ["rings", "grid", "orbit", "tunnel", "drift", "coil", "spiral", "prism", "echo"]) {
+      expect([poses[id]!.solid, poses[id]!.skin, poses[id]!.tilt], id).toEqual([0, 0, 0]);
+    }
+  });
+  it("are the last fields of the pose, in the order they were learned", () => {
+    expect(poseFields.slice(-5)).toEqual(["spiral", "echo", "solid", "skin", "tilt"]);
   });
 });

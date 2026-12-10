@@ -11,16 +11,22 @@ import coilSpiral from "./coil-spiral.glsl?raw";
 import driftCoil from "./drift-coil.glsl?raw";
 import echoRings from "./echo-rings.glsl?raw";
 import gridOrbit from "./grid-orbit.glsl?raw";
-import orbitTunnel from "./orbit-tunnel.glsl?raw";
+import orbitShade from "./orbit-shade.glsl?raw";
 import prismEcho from "./prism-echo.glsl?raw";
 import ringsGrid from "./rings-grid.glsl?raw";
+import shadeSkin from "./shade-skin.glsl?raw";
+import skinSlice from "./skin-slice.glsl?raw";
+import sliceTunnel from "./slice-tunnel.glsl?raw";
 import spiralPrism from "./spiral-prism.glsl?raw";
 import tunnelDrift from "./tunnel-drift.glsl?raw";
 
 export const handoffs: Readonly<Record<string, string>> = {
   "rings>grid": ringsGrid,
   "grid>orbit": gridOrbit,
-  "orbit>tunnel": orbitTunnel,
+  "orbit>shade": orbitShade,
+  "shade>skin": shadeSkin,
+  "skin>slice": skinSlice,
+  "slice>tunnel": sliceTunnel,
   "tunnel>drift": tunnelDrift,
   "drift>coil": driftCoil,
   "coil>spiral": coilSpiral,

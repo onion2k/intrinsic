@@ -74,7 +74,7 @@ test("a transition shows both scenes", async ({ page }) => {
     api.seek(api.holdPosition("turn"));
     return { during, after: api.state() };
   });
-  expect(s.during.chapter).toBe("orbit");
+  expect(s.during.chapter).toBe("slice");
   expect(s.during.next).toBe("turn");
   expect(s.during.mix).toBeCloseTo(0.6);
   expect(s.during.aberration).toBeGreaterThan(0.25);
@@ -277,10 +277,19 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
 // found to roughen as the clock ran (the bands' flow, mixed in by polar), and was fixed in the
 // figure: real moves at clocks to 346 s stay bounded. turn's and spiral's moves are twelve beats:
 // in eight, turn>drift read as much as its cut.
+// The torus, 2026-12-10, the same way, at the test's clocks (polished, then cut): orbit>shade
+// 0.051, 0.113; shade>skin 0.078, 0.102 (a cut there swaps dots on a flat screen for the same
+// dots on the torus, which the 16x16 points barely see); skin>slice 0.059, 0.453; slice>turn
+// 0.176, 0.477. orbit>turn is gone with it. In the same runs the rest, moved to later clocks:
+// turn>drift 0.191, 0.305; drift>coil 0.016, 0.051; coil>spiral 0.004, 0.359; spiral>prism
+// 0.270, 0.441; prism>echo 0.000, 0.383; echo>rest 0.109, 0.430: each still between.
 export const M: Record<string, number> = {
   "arrival>lattice": 0.25,
   "lattice>orbit": 0.27,
-  "orbit>turn": 0.27,
+  "orbit>shade": 0.08,
+  "shade>skin": 0.09,
+  "skin>slice": 0.25,
+  "slice>turn": 0.32,
   "turn>drift": 0.205,
   "drift>coil": 0.033,
   "coil>spiral": 0.18,
@@ -537,7 +546,7 @@ test("criterion 3: the keys and the swipe move", async ({ page }) => {
   const expectations: [string, string][] = [
     ["ArrowDown", "lattice"],
     ["PageDown", "orbit"],
-    ["Space", "turn"],
+    ["Space", "shade"],
     ["Shift+Space", "orbit"],
     ["ArrowUp", "lattice"],
     ["PageUp", "arrival"],
@@ -650,12 +659,13 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   expect((await state(page)).hold).toBe("orbit");
 
   // A click.
-  await buttons.nth(3).click();
+  const turnAt = timeline.chapters.findIndex((c) => c.id === "turn");
+  await buttons.nth(turnAt).click();
   await frame(page);
   await settle(page);
   expect((await state(page)).hold).toBe("turn");
   expect(await current()).toEqual(["Turn"]);
-  await expect(page.locator(".announce")).toHaveText(`Turn, chapter 4 of ${timeline.chapters.length}`);
+  await expect(page.locator(".announce")).toHaveText(`Turn, chapter ${turnAt + 1} of ${timeline.chapters.length}`);
 
   // The last tick: the ending, the far end of the film.
   await buttons.last().click();
@@ -725,7 +735,7 @@ test("criterion 6: the hash follows arrival, and a hash opens the film there", a
   await page.waitForFunction(() => window.__intrinsic !== undefined);
   expect(await state(page)).toMatchObject({ hold: "turn", travelling: false });
   expect((await state(page)).position).toBe(await page.evaluate(() => window.__intrinsic!.holdPosition("turn")));
-  await expect(page.locator(".announce")).toHaveText(`Turn, chapter 4 of ${timeline.chapters.length}`);
+  await expect(page.locator(".announce")).toHaveText(`Turn, chapter ${timeline.chapters.findIndex((c) => c.id === "turn") + 1} of ${timeline.chapters.length}`);
 
   for (const bad of ["#nowhere", "#__proto__", "#%E0%A4%A"]) {
     await page.goto("about:blank");

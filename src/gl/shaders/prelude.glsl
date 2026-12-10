@@ -216,6 +216,9 @@ struct Pose {
   float flow;     // the tunnel flowing at the clock (1) or standing at where it was when the move began (0)
   float spiral;   // the angle gaining depth, so a tunnel's cells lean into arms: 0 none, 1 clear arms
   float echo;     // the bands again, a little denser, flipped over the first's in moire: 0 absent
+  float solid;    // the dots' sizes follow a lit, turning torus in place of the bodies: 0 not at all, 1 fully
+  float skin;     // the screen's cells lie on the torus's surface: 0 flat, 1 wrapped round it
+  float tilt;     // the torus seen three-quarter (0) or face-on, down its axis (1)
 };
 
 // How far the words push the frame, the same in every chapter.
@@ -280,6 +283,69 @@ const float ECHO_RATIO = 1.12;
 const float ECHO_BEAT = 0.03;
 const float ECHO_RATE = 0.4;
 
+// The torus: a ring TORUS_R from the centre, its tube TORUS_TUBE thick, in frame units. Seen
+// straight on (orthographic) and ray-marched, it gives each pixel its light, the coordinates of
+// its surface in bands, and how near the pixel's ray came to it (the cover), so the screen can
+// shade it, lie on it, and come back off it with no hard edge.
+const float TORUS_R = 0.55;
+const float TORUS_TUBE = 0.25;
+// Radians off face-on at tilt 0: a three-quarter view, the hole still open.
+const float TORUS_TILT = 1.05;
+// Cells round the ring and round the tube: even counts, so a cell's ink every other cell meets
+// itself across the seam, and about the flat screen's size on the surface (a cell is a
+// sixteenth of a frame unit: 2 pi 0.55 / 56 and 2 pi 0.25 / 24 are within a few percent).
+const float TORUS_U = 56.0;
+const float TORUS_V = 24.0;
+// Radians a second it turns about its own axis: the surface's cells ride round the ring.
+const float TORUS_SPIN = 0.12;
+// The light, from the upper left and in front (rays run into the screen, +z).
+const vec3 TORUS_LIGHT = vec3(-0.45, 0.55, -0.7);
+
+struct Torus {
+  float light; // 0 off it, its lit share on it (never quite 0: a shadow is still the torus)
+  vec2 q;      // the surface's coordinates in bands, the seam behind the ring
+  vec2 q2;     // the same with the seams opposite, for an honest fwidth
+  float cover; // 1 on it, to 0 over half a cell outside its edge
+};
+
+// The torus as it stands at a point of the frame. `turn` is the figure's slow turn, so the
+// torus turns with the screen, and `tilt` its pose.
+Torus torusAt(vec2 ps, float turn, float tilt) {
+  vec2 pp = rot(turn) * ps;
+  float a = TORUS_TILT * (1.0 - tilt);
+  float c = cos(a), sn = sin(a);
+  // The view's ray, taken into the torus's own frame (its axis z).
+  vec3 ro = vec3(pp.x, c * pp.y - 3.0 * sn, -sn * pp.y - 3.0 * c);
+  vec3 rd = vec3(0.0, sn, c);
+  float t = 0.0, best = 1e9;
+  vec3 at = ro;
+  bool hit = false;
+  for (int i = 0; i < 40; i++) {
+    vec3 x = ro + rd * t;
+    float d = length(vec2(length(x.xy) - TORUS_R, x.z)) - TORUS_TUBE;
+    if (d < best) {
+      best = d;
+      at = x;
+    }
+    if (d < 1e-4) {
+      hit = true;
+      break;
+    }
+    t += d;
+    if (t > 6.0) break;
+  }
+  float ring = length(at.xy) - TORUS_R;
+  float spin = uTime * TORUS_SPIN;
+  float u = atan(at.y, at.x) + spin, v = atan(at.z, ring);
+  float u2 = atan(-at.y, -at.x) + spin, v2 = atan(-at.z, -ring);
+  vec2 cells = vec2(TORUS_U, TORUS_V) / (TAU * CELL);
+  vec3 n = normalize(vec3(at.xy - TORUS_R * normalize(at.xy), at.z));
+  vec3 nw = vec3(rot(-turn) * vec2(n.x, c * n.y + sn * n.z), -sn * n.y + c * n.z);
+  float lit = max(dot(nw, normalize(TORUS_LIGHT)), 0.0);
+  float cell = 1.0 / (CELL * 8.0);
+  return Torus(hit ? 0.15 + 0.85 * lit : 0.0, vec2(u, v) * cells, vec2(u2, v2) * cells, hit ? 1.0 : 1.0 - smoothstep(0.0, 0.5 * cell, best));
+}
+
 // The distance measure of the flat figure at `fq`: round to square as the shape runs 0 to 1
 // (sq), and from square to triangle as it runs 1 to 2 (tri). The shape was a count of sides
 // (64 round, 4 square, 3 triangle); eased evenly, that spent all but a sixtieth of a hand-off
@@ -337,6 +403,14 @@ float figure(vec2 p, Pose P, Side s) {
   float ang2 = (atan(-ps.y, -ps.x) + turn) / TAU * P.aspect + twist + spin;
   vec2 q = mix(flatQ, vec2(bandDepth, ang), P.polar);
   vec2 q2 = mix(flatQ, vec2(bandDepth, ang2), P.polar);
+  // The torus, only where the pose asks for it: the march is the dearest thing in the figure.
+  // Its surface's coordinates are mixed into the screen's as the tunnel's are, through its cover,
+  // so off it the screen stays flat and at its edge the two meet over a couple of cells.
+  Torus T = Torus(0.0, vec2(0.0), vec2(0.0), 0.0);
+  if (P.solid > 0.0 || P.skin > 0.0) T = torusAt(ps, turn, P.tilt);
+  float onSkin = P.skin * T.cover;
+  q = mix(q, T.q, onSkin);
+  q2 = mix(q2, T.q2, onSkin);
   vec2 dq = min(max(fwidth(q), vec2(1e-5)), max(fwidth(q2), vec2(1e-5)));
   // Where the words flatten the picture (the push cancelling the frame's own steps) a cell is
   // stretched without end, and shows as a smear. How much the frame is squeezed there is how far
@@ -363,19 +437,34 @@ float figure(vec2 p, Pose P, Side s) {
     // squeezed (above), because that is read across a pair of pixels and the edge it makes is noisy.
     float shown = (1.0 - smoothstep(0.1, 0.4, length(s.pull))) * (1.0 - smoothstep(2.4, 3.2, cellFrame * CELL * P.scale));
     float target = mix(0.2, 0.72, smoothstep(-g, g, bd) * shown);
+    // The torus's light in place of the bodies: big dots where it is lit, small in its shadow,
+    // smaller off it, so a doughnut stands out of the screen as in print.
+    // On the flat screen the light is read at the cell's centre, as a halftone is made: a dot is
+    // one size, and the torus's edge falls between dots, never through one. On its skin the
+    // cells are the torus's own, so its light at the pixel is the cell's.
+    float light = T.light;
+    if (P.solid > 0.0 && onSkin < 1.0) {
+      vec2 centre = mix(rot(-turn) * (cell / CELL) / P.scale, ps, P.polar);
+      light = mix(torusAt(centre, turn, P.tilt).light, T.light, onSkin);
+    }
+    // Off the torus the dots are small; on it they are never as small, even in its shadow, so
+    // its whole outline stands out, and they grow with its light.
+    float torusDot = light > 0.0 ? 0.28 + 0.6 * (light - 0.15) / 0.85 : 0.1;
+    target = mix(target, mix(0.2, torusDot, shown), P.solid);
     float size = mix(0.5 * inked, target, P.tone);
     // A cell under a few pixels is a grey haze, not a dot: it goes, as a far end does.
     float haze = smoothstep(3.0, 8.0, cellFrame / pixelSize());
     size *= haze;
     // Part way through the wrap some cells are huge, and a plain dot in one is a big white egg: a dot
-    // is held to about three cells' worth of the flat screen while the coordinates are mid-wrap.
-    float wrap = smoothstep(0.0, 0.4, 4.0 * P.polar * (1.0 - P.polar));
+    // is held to about three cells' worth of the flat screen while the coordinates are mid-wrap, into
+    // the tunnel or onto the torus's skin.
+    float wrap = smoothstep(0.0, 0.4, 4.0 * max(P.polar * (1.0 - P.polar), onSkin * (1.0 - onSkin)));
     size = min(size, mix(1.0, 0.04 / cellFrame, wrap));
     float dots = fHalftone(u, size, P.rounding, CELL * perCell);
     // Where the dots have swollen into a body, the body's own outline closes them: a smooth edge
     // in place of a cluster of lobes. It is out of reach (a field far below 0) until the dots are
     // fully following the bodies, where they are shown, and where a cell is big enough to be a dot.
-    float solid = bd * shown - 0.15 * g - (1.0 - haze) - (1.0 - smoothstep(0.85, 1.0, P.tone));
+    float solid = mix(bd * shown, -1.0, P.solid) - 0.15 * g - (1.0 - haze) - (1.0 - smoothstep(0.85, 1.0, P.tone));
     return mix(bound(fUnion(dots, solid)), -0.08, hole);
   }
 
@@ -383,15 +472,17 @@ float figure(vec2 p, Pose P, Side s) {
   // the mass and breathed by it, cut by a crossing set of bands whose duty makes the board.
   float sq = clamp(P.shape, 0.0, 1.0);
   float tri = clamp(P.shape - 1.0, 0.0, 1.0);
-  float measure = mix(flatMeasure(flatQ, sq, tri), bandDepth, P.polar);
+  float measure = mix(mix(flatMeasure(flatQ, sq, tri), bandDepth, P.polar), q.y, onSkin);
   vec2 mass = massAt(s, P.mass);
   float lean = P.mass * 0.35 / (length(p - mass) + 0.3) * (1.0 + 3.0 * s.local);
   float breath = P.mass * BREATH * sin(uTime * BREATH_RATE);
   float phase = measure - lean - breath;
-  float across = mix(min(abs(q.x), abs(q.y)), q.y, P.polar);
-  float acrossW = mix(max(fwidth(across), 1e-5), dq.y, P.polar);
+  float across = mix(mix(min(abs(q.x), abs(q.y)), q.y, P.polar), q.x, onSkin);
+  float acrossW = mix(mix(max(fwidth(across), 1e-5), dq.y, P.polar), dq.x, onSkin);
   float gap = 1.08 * P.cross - 0.04;
-  float dphase = max(fwidth(phase), 1e-5);
+  // On the torus the bands run round its tube, whose angle has a seam: the pixel's change is
+  // the seamless one.
+  float dphase = mix(max(fwidth(phase), 1e-5), dq.y, onSkin);
   // In the spiral the board's two sets change places, the arms the bands and the rings the
   // crossing set, so that where the crossing set goes (cross 0) what is left is the arms, a
   // spiral, and not rings. The two are the same board where the crossing set is half (cross
