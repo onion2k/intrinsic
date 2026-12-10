@@ -1,6 +1,6 @@
 # Seamless hand-offs: each chapter becomes the next
 
-State: building, part 10 of 14.
+State: building, part 16 of 16.
 
 ## Context
 
@@ -205,12 +205,12 @@ ffmpeg runs from a small script, `scripts/films.sh`, so the e2e run itself does 
 
 - [x] 6a. Time: clock-only scene time, position in chapters, the move is the hand-off, `handoffBeats`, the director's ease and jump. Check: criteria 1–2 seen failing first; the old suites rebuilt green. You can feel this one alone in the dev server: no more speed-up.
 - [x] 6b. The prelude helpers (`fNgon`, halftone) and scene parameters exposed. Holds unchanged in look. Check: hold pictures against the current set; unit (`fwidth`).
-- [ ] 6c. The four chains, and the films (`scripts/films.sh`). Check: films written, read frame by frame by me, then sent to you.
+  (Replaced 2026-12-10 by the second revision below.) 6c. The four chains, and the films (`scripts/films.sh`). Check: films written, read frame by frame by me, then sent to you.
   Built 2026-12-10: the four chains in `src/scenes/handoffs/`, `scripts/films.sh`, the "hand-off films" step in `look.spec.ts`; the films are `test-results/look/film-<project>-<from>-<to>.mp4`. Two pops that the 1x check (M1) caught in the first timing (rings>grid 0.37 at t = 0.92, tunnel>rings 0.45 at t = 0.57) were a short last step and a test that moved the move's start every frame; the first is retimed (rings>grid now 0.20) and `Director.seek` no longer moves `moveClock`.
-- [ ] 6d. **You approve the films**, or say what to change.
-- [ ] 6e. Polish. Criteria 3–6 as tests, M calibrated, each mutation seen failing. Check: e2e green.
-- [ ] 6f. AGENTS.md: the time model, position in chapters, the chain rule for a new hand-off, the films. Check: headings complete.
-- [ ] 8. The pass: full check, fuzzer, mutations, performance against `ee31175`, the look and the films read.
+  (Replaced 2026-12-10 by the second revision below.) 6d. **You approve the films**, or say what to change.
+  (Replaced 2026-12-10 by the second revision below.) 6e. Polish. Criteria 3–6 as tests, M calibrated, each mutation seen failing. Check: e2e green.
+  (Replaced 2026-12-10 by the second revision below.) 6f. AGENTS.md: the time model, position in chapters, the chain rule for a new hand-off, the films. Check: headings complete.
+  (The pass moved to the end of the second revision.)
 
 **Models.** I write the plan on Opus. Parts 6a–6c and 6e–6f go to the Sonnet `builder`. I judge the films and run the pass myself.
 
@@ -225,3 +225,125 @@ ffmpeg runs from a small script, `scripts/films.sh`, so the e2e run itself does 
 Nothing is committed until you ask.
 
 Not reachable here: a real GPU, Safari and Firefox, a real trackpad.
+
+## Second revision, 2026-12-10: five neighbouring scenes
+
+Agreed 2026-12-10, on the user's word: the scenes were too different for a natural transformation.
+
+## Context
+
+**Where we are.** The films are better than the first cut, but still not the quality of the demo's transitions. You diagnosed it: the five scenes are too different, so the transformation between them has to be unnatural to work. The demo's neighbours are near-identical: a checker, then the same checker turned, then finer; triangles, then squares, then circles. Each change is small because the pictures are close.
+
+**Your decisions (2026-12-10):**
+
+- **Keep five scenes, but redesign them** so each is one small change from its neighbours. Separate scene shaders and per-pair hand-offs stay.
+- **Flow matters most.** Scenes may lose their present character. The chapter ids and words stay.
+
+**What stays from the tree as committed (8aa6620) plus this round's fixes:**
+
+- the time model: scenes on the clock, position in chapters, a move of 8 beats that is exactly one hand-off;
+- the rig: one program per scene and per pair, with the registry and validation;
+- the word melt;
+- the films (`scripts/films.sh`);
+- the tests for criteria 1 and 2 (scene time, the move is the hand-off) and the 1× pop check, M1.
+
+### The design: one vocabulary, five poses
+
+All five scenes are drawn from **one figure in the prelude**, `figure(p, Pose)`. A `Pose` is a handful of numbers, and each scene is the figure at its own pose. Shared through every chapter, so motion never restarts at a hand-off:
+
+- the slow turn;
+- the beat pulse;
+- the mass and its pull (the words' bend).
+
+**The pose:**
+
+| Parameter | What it does |
+|---|---|
+| `sides` | the measure of distance: 4 is square, ∞ is round (as the demo's triangles, then squares, then circles) |
+| `cross` | duty of a crossing band family: 0 is plain concentric bands; 0.5 cuts them into a board |
+| `round` | cells from square (0) to dots (1) |
+| `tone` | dot size follows a picture, the bodies (0 is off, 1 is full halftone) |
+| `polar` | coordinate map from flat (0) to log-polar (1): a tunnel |
+| `scale`, `aspect` | band width, and the angular against radial period in polar |
+
+**The five chapters as poses, each one or two parameters from the last:**
+
+| Chapter (id kept) | Picture | Pose | Hand-off into the next, in order |
+|---|---|---|---|
+| arrival | round concentric bands, bent by the mass | sides ∞, cross 0 | sides ∞ → 4 (the rings square off), then cross 0 → 0.5 (crossing bands cut them into cells) |
+| lattice | a centred board of concentric squares cut into cells, swelling under the mass | sides 4, cross 0.5 | round 0 → 1 (cells become dots), then tone 0 → 1 (the dots come to draw the bodies) |
+| orbit | a dot screen whose dots swell where the bodies are; the bodies orbit and overlap | round 1, tone 1 | polar 0 → 1 (the screen wraps into a tunnel of dots, the bodies drawn inward along it); the aberration swells |
+| turn | a tunnel of dots falling inward; the first colour | round 1, polar 1 | the dots fuse along the angle into rings (angular gaps close), then depth (log r) relaxes to r |
+| rest | round concentric bands, as arrival, with the mass | sides ∞, cross 0, polar 0 | none (the last chapter) |
+
+**Each step is one parameter easing over its own slice of t**, never two at once. Every hand-off is then the figure at a pose interpolated by those slices, so its ends are exact by construction: the pose is A's at t = 0 and B's at t = 1. No hand-off mixes two fields.
+
+**The files keep their shape:**
+
+- `src/scenes/<scene>.frag`: `field_<scene>` = `figure(p, POSE_<SCENE>)` plus that scene's own life: the mass for the rings, the bodies' orbits for orbit and turn.
+- `src/scenes/handoffs/<from>-<to>.glsl`: a `stage`, and the slices that interpolate the pose.
+- The scenes' ids in the registry may be renamed to match their new pictures, `rings`, `board`, `screen`, `tunnel` and `rings`. Chapter ids never change. The registry, validation and the films follow the scene ids.
+
+**The words:** each chapter's text is an author's draft and stays as written. If a sentence no longer describes its picture, the report says which; changing it is yours.
+
+### Shown before it is built in full
+
+1. **First, the five holds alone**, as one sheet (desk), with nothing in between. You check that each picture is close to its neighbours and still worth stopping on. This is cheap: the figure and five poses.
+2. **Then the films** of the four hand-offs, recorded from real moves. Your approval of them is the gate before polish.
+
+### Acceptance criteria
+
+The tests change as follows, said plainly.
+
+- **Kept:**
+  - criterion 1 (scene time is the clock);
+  - criterion 2 (the move is the hand-off);
+  - the seam check (a hand-off's ends equal its chapters' pictures, under 1% of points);
+  - the letters melt (glyphs mid-way differ from both chapters' by over 1%);
+  - M1 at 1× (0.28), re-measured on the new chains. If the new figures move it, that is said with them.
+- **New: one change at a time.** A unit test over each hand-off's slices (a TS table mirrored by the shader, held equal by a test, as with the registry): at every t, at most one pose parameter is mid-change.
+- **Dropped, with the reason: "a blend, not a cut"** (20% differs from both at t = 0.5). With neighbours this close, the midpoint of a natural step may differ from one side by less. The test forced the orbit→tunnel zoom to start early, against the look. A hard cut is caught at every frame by the pop checks, M1 and M, so the test adds nothing that they miss.
+- **Real-move pop, M:** calibrated as agreed before: the chains' largest excess plus wobble, against a hard cut at t = 0.5. If the two overlap, stop and report.
+- **Judged by you:** the holds sheet, then the films.
+
+### Edge cases
+
+The same as the agreed list, unchanged:
+
+- moving backwards (the film reversed);
+- a jump (each hand-off in turn, quicker);
+- the ends;
+- reduced motion (cuts, the clock frozen);
+- the hash and the rail;
+- context restore;
+- the `fwidth` floor on the new figure;
+- the fuzzer's step budget;
+- no word under the rail, down to 320 px.
+
+### Parts
+
+- [x] 6c. `figure()` and `Pose` in the prelude; the five scenes as poses, each with its own life. The hold sheet is written. Check: unit tests (`fwidth` floor, pose table), the hold sheet read by me, then sent to you.
+- [x] 6d. **You approve the five holds**, or say what to change. Approved 2026-12-10; turn's tunnel keeps orbit's dot density, so the wrap is the only change.
+- [x] 6e. The four hand-offs as pose slices, one parameter at a time; the "one change at a time" test; the films. Check: films read by me at 10 fps, then sent to you.
+- [x] 6f. **You approve the films.** Approved 2026-12-10: "Amazing. Love this. Polish it now."
+- [x] 6g. Polish; M calibrated; criteria as tests, each seen failing under its mutation; criterion 3 removed from `stage.spec.ts` with the reason in the commit. Check: e2e green. M set 2026-12-10, one per hand-off (0.25, 0.27, 0.27, 0.44), midway between each polished most and its hard cut, since one M could not separate them; desk only, as phone's orbit>turn cut reads 0.195. Seen failing under the cut on desk and phone.
+- [x] 6h. AGENTS.md: the figure and poses, "a new scene" (a pose one step from its neighbours) and "a new hand-off" (pose slices), the films. Check: headings complete.
+- [ ] 8. The pass: full check, fuzzer, mutations, performance and boot compile against `ee31175`, the look and the films read.
+
+**Build note, 6g (2026-12-10).** Criterion 3, "a blend, not a cut", is removed from `stage.spec.ts`: with neighbours this close it holds nothing the pop checks do not. Polish done: the crossing bands' hairlines (a gap under a pixel and a half is drawn that wide and let in by as much, so it fades in as a line and no longer breaks into shimmering dashes), the bodies (shown only through cells the words' push has not stretched and that are not part-wrap giants; a smooth body outline closes the dots that fuse into it; dots held in size mid-wrap), and the unused prelude helpers (`liftBand`, `fIntersect`, `fChecker`, `bridgeWeight`, `converge`) removed. **Open: M.** The real-move excess was measured (three identical runs) at 0.055, 0.074, 0.211, 0.395 for the four hand-offs and 0.441, 0.461, 0.320, 0.488 under a hard cut at t = 0.5: they overlap (turn>rest's 0.395 is above orbit>turn's cut 0.320), so no single M separates them. The test is written and held out (`test.fixme`) until M, a per-hand-off M, or a calmer turn>rest unwrap is chosen. 6g stays open for it.
+
+**Models.** I write the plan on Opus. 6c, 6e, 6g and 6h go to the Sonnet `builder`. I judge the sheet and films and run the pass.
+
+### Verification
+
+- `npm run check` green.
+- Each criterion's mutation seen failing and then restored.
+- The hold sheet and films read frame by frame by me, then sent to you.
+- Performance and boot compile time against `ee31175`, headless.
+- The dev server left running at http://localhost:5173 for you to try.
+
+Nothing is committed until you ask.
+
+Not reachable here: a real GPU, Safari and Firefox, a real trackpad.
+
+**The pass, 2026-12-10, in progress.** The full check (`npm run check`, 6 workers) gave 69 passed, 6 skipped and 1 failed: the phone seam check (hand-offs criterion 1) timed out at 30 s waiting for the page's load event, in 2 of 3 runs, at the same place in the run. It passes alone (8 of 8, 3.5 s), twelve at once (12 of 12), in file order on one worker (3 of 3), and in every 4-worker run. Cause not yet found. Fixed in the pass: the fuzzer's time limit (seeds take 21 to 30 s, against the default 30 s) and the check's stated time in AGENTS.md. Performance against ee31175 (SwiftShader, desk, 5 rounds in turn): frames at holds 23 to 28 ms against 25 to 29, mid hand-off 32 to 36 against 32 to 35; the first draw of every program 1021 ms against 766 (9 programs against 5), so the first play of each hand-off may hitch. Films read at 10 fps, desk and phone: the turn>rest spokes close into rings in about a frame.

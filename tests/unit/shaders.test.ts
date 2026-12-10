@@ -17,19 +17,22 @@ describe("shaders", () => {
     }
   });
 
-  // A hand-off turns one figure into another by driving the scenes' own parameters,
-  // so what it drives has to be there to call: the shared machinery in the prelude and
-  // each scene's helpers taking explicit values (the holds' look is held by the pictures).
-  it("offers a hand-off the helpers it builds on", () => {
+  // The five scenes are one figure at five poses, and a hand-off moves the pose, so the
+  // figure and what a hand-off draws it through have to be there to call.
+  it("offers the figure, and a hand-off what it moves it through", () => {
     const text = (name: string) => Object.entries(files).find(([f]) => f.endsWith(name))![1];
     const prelude = text("prelude.glsl");
-    for (const fn of ["fNgon(vec2 p, float sides)", "fHalftone(vec2 q, float size, float roundness)", "converge(float rateDiff, float k, float period)", "bound(float f)"]) {
-      expect(prelude, fn).toContain(`float ${fn}`);
+    for (const fn of ["float figure(vec2 p, Pose P, Side s)", "float bodies(vec2 p, Side s, float fall)", "Side sideBetween(Side a, Side b, float t)", "float fHalftone(vec2 q, float size, float roundness, float perPixel)", "float fNgon(vec2 p, float sides)"]) {
+      expect(prelude, fn).toContain(fn);
     }
-    const scene = (name: string, fns: string[]) => fns.forEach((fn) => expect(text(name), `${name}: ${fn}`).toContain(fn));
-    scene("rings.frag", ["float rings_phaseOf(", "float rings_gravity(", "float rings_disc(", "vec2 rings_mass("]);
-    scene("grid.frag", ["float grid_swellBy(", "vec2 grid_qWith(", "float grid_turn("]);
-    scene("orbit.frag", ["float orbit_fieldWith("]);
-    scene("tunnel.frag", ["float tunnel_fieldWith(", "float tunnel_around(", "float tunnel_depth("]);
+    // Shared by every chapter: the words' push, the slow turn, the beat's pulse.
+    for (const shared of ["const float PULL", "float figureTurn(Side s)", "float pulse()"]) expect(prelude, shared).toContain(shared);
+  });
+  it("draws every scene through the figure, as a pose of its own", () => {
+    for (const [file, text] of Object.entries(files)) {
+      if (!/\/src\/scenes\/[a-z]+\.frag$/.test(file)) continue;
+      expect(text, file).toMatch(/const Pose POSE_[A-Z]+ = Pose\(/);
+      expect(text, file).toMatch(/figure\(p0 \+ s\.pull \* PULL, POSE_[A-Z]+, s\)/);
+    }
   });
 });

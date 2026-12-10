@@ -1,43 +1,23 @@
-// tunnel > rings (turn > rest): the tunnel's own rings stay and everything
-// else about the figure changes, a step at a time.
-//   0 to 0.3     the angular cuts thin to hairlines and go, leaving the depth rings
-//   0.3 to 0.9   depth (1/r) relaxes to plain distance (r): the rings even out, and the
-//                tunnel's clock gives way to the rings' (converge)
-//   0.9 to 1     the mass rises in, its disc opening, and the words' pull returns
-// The rings' bands are the same through the middle step because the measure
-// of distance is changed by one smooth family, a power of r from -1 (1/r) to 1
-// (r), whose bands never fold back; mixing the two phases, instead, would
-// leave a flat place where one broad band sits.
+// tunnel > rings (turn > rest): the dots stop following the bodies, fuse into squares, the
+// angular cuts close and leave the depth rings, depth relaxes to distance, and the mass returns.
+// The short second slice is the bodies' fall, which no dot is drawn to show by then. The table
+// is in src/scenes/poses.ts, held equal by a test.
 
 float stage(vec2 p, float t) {
-  return ramp(t, 0.2, 0.9);
-}
-
-// A power of r, through the log at 0: (r^e - 1) / e.
-float powerOf(float r, float e) {
-  return abs(e) < 1e-3 ? log(r) : (pow(r, e) - 1.0) / e;
+  return ramp(t, 0.2, 0.8);
 }
 
 float handoff(vec2 p0, Side a, Side b, float t) {
-  float thin = ramp(t, 0.0, 0.3);
-  float relax = ramp(t, 0.3, 0.9);
-  float rise = ramp(t, 0.9, 1.0);
-
-  vec2 p = p0 + a.pull * PULL_TUNNEL * (1.0 - rise) + b.pull * PULL_RINGS * rise;
-  vec2 mass = mix(vec2(0.0), rings_mass(b), rise);
-  float r = max(length(p), 1e-3);
-
-  // The tunnel's bands (0.675 / r) and the rings' (7 r, turned over, as bands are the same under a
-  // change of sign) are one family: the power of r runs from -1 to 1, the density from 0.675 to 7.
-  float density = mix(TUNNEL_DEPTH0 * TUNNEL_RINGS, 7.0, relax);
-  float lean = relax * rings_gravity(length(p - mass), b.local);
-  float shift = TUNNEL_RINGS * TUNNEL_DEPTH0 * (1.0 - relax) + converge(RINGS_SCROLL - TUNNEL_RINGS * TUNNEL_RATE, relax, 1.0);
-  float phase = -density * powerOf(r, mix(-1.0, 1.0, relax)) + lean + shift + TUNNEL_RINGS * TUNNEL_RATE * uTime;
-
-  // The angular bands, lifted out of sight.
-  float aw;
-  float around = tunnel_around(p, a, tunnel_depth(r), aw);
-  float cuts = liftBand(fStripesW(around, 0.5, aw), 0.5 * thin, 0.45);
-  float f = fCheck(fStripes(phase, 0.5), cuts) + tunnel_mouth(r, 0.0) * (1.0 - relax);
-  return fXor(f, rings_disc(p, mass, 1.0 - rise));
+  Pose A = POSE_TUNNEL;
+  Pose B = POSE_RINGS;
+  Pose P = A;
+  P.tone = mix(A.tone, B.tone, ramp(t, 0.0, 0.09));
+  P.fall = mix(A.fall, B.fall, ramp(t, 0.09, 0.11));
+  P.rounding = mix(A.rounding, B.rounding, ramp(t, 0.11, 0.22));
+  P.cross = mix(A.cross, B.cross, ramp(t, 0.22, 0.33));
+  P.polar = mix(A.polar, B.polar, ramp(t, 0.33, 0.87));
+  P.flow = mix(A.flow, B.flow, ramp(t, 0.87, 0.9));
+  P.mass = mix(A.mass, B.mass, ramp(t, 0.9, 1.0));
+  Side s = sideBetween(a, b, t);
+  return figure(p0 + s.pull * PULL, P, s);
 }

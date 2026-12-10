@@ -100,6 +100,43 @@ test("pictures of each hand-off", async ({ page, context }, info) => {
   }
 });
 
+// The five holds side by side in chapter order, to be looked at: are neighbours close, and is each
+// worth stopping on? Composed in the page from the canvas, through the test API.
+test("sheet of the holds", async ({ page, context }, info) => {
+  await page.goto("/?test");
+  await page.waitForFunction(() => window.__intrinsic !== undefined);
+  await page.evaluate(() => document.fonts.ready);
+  const sheet = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
+    const ids = api.chapters;
+    const cellW = canvas.width > canvas.height ? 400 : 200;
+    const cellH = Math.round((cellW * canvas.height) / canvas.width);
+    const label = 22;
+    const out = document.createElement("canvas");
+    out.width = cellW * ids.length;
+    out.height = cellH + label;
+    const ctx = out.getContext("2d")!;
+    ctx.fillStyle = "#888";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.font = "14px sans-serif";
+    ctx.textBaseline = "middle";
+    ids.forEach((id, k) => {
+      api.seek(api.holdPosition(id));
+      api.step(16);
+      api.measure();
+      ctx.drawImage(canvas, k * cellW, label, cellW, cellH);
+      ctx.fillStyle = "#000";
+      ctx.fillText(id, k * cellW + 6, label / 2);
+    });
+    return { url: out.toDataURL("image/png"), width: out.width, height: out.height };
+  });
+  const sheetPage = await context.newPage();
+  await sheetPage.setViewportSize({ width: sheet.width, height: sheet.height });
+  await sheetPage.setContent(`<body style="margin:0"><img src="${sheet.url}" style="display:block"></body>`);
+  await sheetPage.screenshot({ path: `test-results/look/sheet-holds-${info.project.name}.png` });
+});
+
 // Each hand-off as a film, to be looked at: a real move (go(1), then step(1) until the
 // film rests) from each hold, a PNG every second step (30 a second), with half a second of the
 // hold either side. Stills could not show a warp or a seam, and a film can. The frames go in

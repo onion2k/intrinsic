@@ -49,6 +49,10 @@ export async function checkInvariants(page: Page, errors: readonly string[]): Pr
 for (const seed of SEEDS) {
   test(`fuzz seed ${seed}`, async ({ page }, info) => {
     test.skip(info.project.name !== "desk", "the fuzzer runs on the desk project only");
+    // A seed's 300 actions take about 21 s with 4 workers and 28 to 30 s with the full check's
+    // 6, now that a move is 258 steps; the default 30 s cut seeds off mid-run. The limit is time
+    // for the work, not a figure the fuzzer holds.
+    test.setTimeout(90_000);
     const errors: string[] = [];
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     page.on("pageerror", (e) => errors.push(e.message));

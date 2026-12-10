@@ -16,7 +16,7 @@ export const timeline: Timeline = {
     { id: "arrival", scene: "rings", handoffBeats: 8, local: 0.375, aberration: 0 },
     { id: "lattice", scene: "grid", handoffBeats: 8, local: 0.375, aberration: 0 },
     { id: "orbit", scene: "orbit", handoffBeats: 8, local: 0.375, aberration: 0.25 },
-    { id: "turn", scene: "tunnel", handoffBeats: 8, local: 0.375, aberration: 1 },
+    { id: "turn", scene: "tunnel", handoffBeats: 8, local: 0.375, aberration: 0.6 },
     { id: "rest", scene: "rings", handoffBeats: 8, local: 0.5, aberration: 0.4 },
   ],
 };

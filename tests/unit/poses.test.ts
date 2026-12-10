@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { poseFields, poses } from "../../src/scenes/poses";
+import { sceneIds } from "../../src/scenes";
+
+// A scene is the figure at a pose, and the pose is said twice: as a constant in
+// the scene's shader (what is drawn) and as numbers in src/scenes/poses.ts (what
+// a table of hand-offs is checked against). A drift between the two would make
+// that table prove nothing, so they are held equal here, as the registry is.
+const scenes = import.meta.glob<string>("/src/scenes/*.frag", { query: "?raw", import: "default", eager: true });
+const prelude = Object.entries(import.meta.glob<string>("/src/gl/shaders/prelude.glsl", { query: "?raw", import: "default", eager: true }))[0]![1];
+
+function shaderPose(id: string): number[] {
+  const text = Object.entries(scenes).find(([f]) => f.endsWith(`/${id}.frag`))?.[1] ?? "";
+  const m = text.match(/const Pose POSE_[A-Z]+ = Pose\(([^)]*)\)/);
+  expect(m, `${id}.frag has a pose constant`).not.toBeNull();
+  return m![1]!.split(",").map((n) => Number(n.trim()));
+}
+
+describe("the poses", () => {
+  it("has a pose for every scene and a scene for every pose", () => {
+    expect(Object.keys(poses).sort()).toEqual([...sceneIds].sort());
+  });
+  it("says each scene's pose the same in the shader and in TypeScript", () => {
+    for (const id of sceneIds) {
+      const fromShader = shaderPose(id);
+      expect(fromShader.every(Number.isFinite), id).toBe(true);
+      expect(fromShader, id).toEqual(poseFields.map((f) => poses[id]![f]));
+    }
+  });
+  it("lists the fields in the order the shader's struct has them", () => {
+    const body = prelude.match(/struct Pose \{([^}]*)\}/)![1]!;
+    const names = [...body.matchAll(/float (\w+);/g)].map((m) => m[1]);
+    expect(names).toEqual([...poseFields]);
+  });
+});

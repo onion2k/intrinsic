@@ -85,7 +85,7 @@ describe("timeline", () => {
   });
 
   it("gives the site's chapters their aberration", () => {
-    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.25, 1, 0.4]);
+    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.25, 0.6, 0.4]);
   });
 
   it("refuses timelines that cannot be played, by name", () => {
