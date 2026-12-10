@@ -203,7 +203,7 @@ float meltGlyphs(sampler2D a, sampler2D b, float s) {
 // hand-off: the slow turn, the beat's pulse and the words' push on the frame.
 
 struct Pose {
-  float sides;    // the measure of distance: 4 is square, 64 (and over) round
+  float shape;    // the measure of distance: 0 round, 1 square, 2 triangle, evenly between
   float cross;    // the crossing bands' duty: 0 none, 0.5 cuts the bands into a board
   float rounding; // cells from square (0) to dots (1); above 0 the figure is a screen of cells
   float tone;     // the dots' sizes follow the bodies: 0 not at all, 1 fully
@@ -214,12 +214,13 @@ struct Pose {
   float mass;     // the mass: its lean on the bands, their slide and its disc; 0 is none
   float swell;    // the board swelling around the weight at its centre
   float flow;     // the tunnel flowing at the clock (1) or standing at where it was when the move began (0)
+  float spiral;   // the angle gaining depth, so a tunnel's cells lean into arms: 0 none, 1 clear arms
+  float echo;     // the bands again, a little denser, flipped over the first's in moire: 0 absent
 };
 
 // How far the words push the frame, the same in every chapter.
 const float PULL = 0.3;
 const float TURN_RATE = 0.08;       // radians a second
-const float SIDES_ROUND = 64.0;
 const float CELL = 2.0;             // screen cells to a band
 
 float pulse() {
@@ -266,6 +267,42 @@ const float TUNNEL_SHIFT = 7.0;
 // The bands' slow breathing, in bands, and how fast.
 const float BREATH = 2.0;
 const float BREATH_RATE = 0.3;
+// Cells of angle the tunnel's angle gains for each cell of depth at spiral 1: the arms' lean.
+const float SPIRAL_K = 1.5;
+// The triangle's measure runs from the corners, so its bands are scaled to be about as dense
+// along an edge as the square's.
+const float TRI_SCALE = 1.0;
+// The echo is the figure again about the same centre, a little denser, so the two beat in
+// fringes shaped like the figure (a moire). A second centre instead was tried: a triangle's
+// bands are straight, so two centres beat in flat wedges with hard seams, not fringes. The
+// ratio breathes slowly, so the fringes travel.
+const float ECHO_RATIO = 1.12;
+const float ECHO_BEAT = 0.03;
+const float ECHO_RATE = 0.4;
+
+// The distance measure of the flat figure at `fq`: round to square as the shape runs 0 to 1
+// (sq), and from square to triangle as it runs 1 to 2 (tri). The shape was a count of sides
+// (64 round, 4 square, 3 triangle); eased evenly, that spent all but a sixtieth of a hand-off
+// between round and square and made the triangle in a jump.
+float flatMeasure(vec2 fq, float sq, float tri) {
+  float m = mix(length(fq), fNgon(fq, 4.0), sq);
+  return mix(m, TRI_SCALE * fNgon(fq, 3.0), tri);
+}
+
+// Bands along `phase` (changing by `dphase` across a pixel) cut by a crossing set along `across`
+// (by `dacross`) whose duty is `gap`: the board. The crossing bands leave a gap (a share of the
+// period) of 1.04 less their width, so a width over 1 leaves none. A gap under a pixel and a half
+// cannot be drawn: it breaks into dashes and shimmers as it moves. So a gap is drawn at least
+// that wide, and where it is narrower the plain bands are let back in by as much (k), so it fades
+// in as a line instead of flickering.
+float board(float phase, float dphase, float across, float dacross, float gap) {
+  float gapMin = min(1.5 * dacross, 0.5);
+  float k = gap > 0.0 ? clamp(gap / gapMin, 0.0, 1.0) : 0.0;
+  float plain = fCheck(fStripesW(phase, 0.5, dphase), fStripesW(across, 1.04, dacross));
+  float f = fCheck(fStripesW(phase, 0.5, dphase), fStripesW(across, gap > 0.0 ? 1.0 - max(gap, gapMin) : 1.04, dacross));
+  float edge = pixelSize();
+  return f + (1.0 - k) * (clamp(plain, -edge, edge) - clamp(f, -edge, edge));
+}
 
 // The figure at a point of the frame (the words' push already added) in a pose.
 float figure(vec2 p, Pose P, Side s) {
@@ -283,10 +320,23 @@ float figure(vec2 p, Pose P, Side s) {
   float flowTime = uTime - (1.0 - P.flow) * min(uTime - uClock0, 4.5);
   float depth = log(rad) * P.aspect / TAU + TUNNEL_SHIFT - flowTime * TUNNEL_RATE;
   float twist = 0.06 * depth * s.local;
-  float ang = (atan(ps.y, ps.x) + turn) / TAU * P.aspect + twist;
-  float ang2 = (atan(-ps.y, -ps.x) + turn) / TAU * P.aspect + twist;
-  vec2 q = mix(flatQ, vec2(depth, ang), P.polar);
-  vec2 q2 = mix(flatQ, vec2(depth, ang2), P.polar);
+  // The flow grows with the clock without end, and a wrap or an unwrap mixes the depth with the
+  // flat screen, so mid-way the bands swept at polar's rate times it: the longer the film had
+  // played, the rougher the move (measured: orbit>turn's worst jump rose with each later run).
+  // The screen and the bands repeat every whole band (a cell's ink every two cells, which is one
+  // band), so the whole bands flowed before the move began are taken away: the same picture
+  // wherever the figure rests, and through a move a drift of at most a few bands.
+  float bandDepth = depth + floor(uClock0 * TUNNEL_RATE);
+  // The spiral: the angle gains the depth, so a cell (and a band) of the tunnel leans into an arm.
+  // The tunnel's depth without its flow: the flow grows with the clock, and through a hand-off
+  // the arms move at the spiral's rate times it, so the longer the film had played the faster
+  // they whirled (measured: the worst jump rose with each later run). So the arms stand, turning
+  // with the figure, and the flowing rings crawl out along them.
+  float spin = P.spiral * SPIRAL_K * (log(rad) * P.aspect / TAU + TUNNEL_SHIFT);
+  float ang = (atan(ps.y, ps.x) + turn) / TAU * P.aspect + twist + spin;
+  float ang2 = (atan(-ps.y, -ps.x) + turn) / TAU * P.aspect + twist + spin;
+  vec2 q = mix(flatQ, vec2(bandDepth, ang), P.polar);
+  vec2 q2 = mix(flatQ, vec2(bandDepth, ang2), P.polar);
   vec2 dq = min(max(fwidth(q), vec2(1e-5)), max(fwidth(q2), vec2(1e-5)));
   // Where the words flatten the picture (the push cancelling the frame's own steps) a cell is
   // stretched without end, and shows as a smear. How much the frame is squeezed there is how far
@@ -331,24 +381,39 @@ float figure(vec2 p, Pose P, Side s) {
 
   // Bands: the measure of distance (round to square, flat to the tunnel's depth), bent in by
   // the mass and breathed by it, cut by a crossing set of bands whose duty makes the board.
-  float sq = clamp((SIDES_ROUND - P.sides) / (SIDES_ROUND - 4.0), 0.0, 1.0);
-  float measure = mix(mix(length(flatQ), fNgon(flatQ, 4.0), sq), depth, P.polar);
+  float sq = clamp(P.shape, 0.0, 1.0);
+  float tri = clamp(P.shape - 1.0, 0.0, 1.0);
+  float measure = mix(flatMeasure(flatQ, sq, tri), bandDepth, P.polar);
   vec2 mass = massAt(s, P.mass);
   float lean = P.mass * 0.35 / (length(p - mass) + 0.3) * (1.0 + 3.0 * s.local);
-  float phase = measure - lean - P.mass * BREATH * sin(uTime * BREATH_RATE);
+  float breath = P.mass * BREATH * sin(uTime * BREATH_RATE);
+  float phase = measure - lean - breath;
   float across = mix(min(abs(q.x), abs(q.y)), q.y, P.polar);
   float acrossW = mix(max(fwidth(across), 1e-5), dq.y, P.polar);
-  // The crossing bands leave a gap (a share of the period) of 1.04 less their width, so a width over
-  // 1 leaves none. A gap under a pixel and a half cannot be drawn: it breaks into dashes and shimmers
-  // as it moves. So a gap is drawn at least that wide, and where it is narrower the plain bands are
-  // let back in by as much (k), so it fades in as a line instead of flickering.
   float gap = 1.08 * P.cross - 0.04;
-  float gapMin = min(1.5 * acrossW, 0.5);
-  float k = gap > 0.0 ? clamp(gap / gapMin, 0.0, 1.0) : 0.0;
-  float plain = fCheck(fStripes(phase, 0.5), fStripesW(across, 1.04, acrossW));
-  float f = fCheck(fStripes(phase, 0.5), fStripesW(across, gap > 0.0 ? 1.0 - max(gap, gapMin) : 1.04, acrossW));
-  float edge = pixelSize();
-  f += (1.0 - k) * (clamp(plain, -edge, edge) - clamp(f, -edge, edge));
+  float dphase = max(fwidth(phase), 1e-5);
+  // In the spiral the board's two sets change places, the arms the bands and the rings the
+  // crossing set, so that where the crossing set goes (cross 0) what is left is the arms, a
+  // spiral, and not rings. The two are the same board where the crossing set is half (cross
+  // 0.5, a gap of 0.5). So between the two the crossing set grows to half and the sets change
+  // places there, unseen: arms, then a board, then rings. Blending the two fields instead
+  // showed a ragged grey chequer half way.
+  float armed = P.spiral * P.polar;
+  float f;
+  if (armed > 0.0 && armed < 1.0) {
+    float gapE = mix(gap, 0.5, 1.0 - abs(2.0 * armed - 1.0));
+    f = armed < 0.5 ? board(phase, dphase, across, acrossW, gapE) : board(q.y, dq.y, phase, dphase, gapE);
+  } else {
+    f = armed > 0.0 ? board(q.y, dq.y, phase, dphase, gap) : board(phase, dphase, across, acrossW, gap);
+  }
+  // The echo: the same bands again, a little denser, flipped over the first's. Its bands grow
+  // from nothing to half (echo 0 to 1), so it comes in as hairlines that thicken; blending the
+  // plain field with the flipped one instead flashed edges everywhere half way.
+  if (P.echo > 0.0) {
+    vec2 flatQ2 = flatQ * (ECHO_RATIO + ECHO_BEAT * sin(uTime * ECHO_RATE));
+    float phase2 = mix(flatMeasure(flatQ2, sq, tri), bandDepth, P.polar) - lean - breath;
+    f = fXor(f, fStripesW(phase2, 0.5 * P.echo, max(fwidth(phase2), 1e-5)));
+  }
   float m = P.mass;
   float disc = fDisc(p, mass, (0.22 + pulse()) * m - 0.6 * (1.0 - m) * (1.0 - m) * (1.0 - m));
   return mix(bound(fXor(f, disc)), -0.08, hole);

@@ -33,3 +33,17 @@ describe("the poses", () => {
     expect(names).toEqual([...poseFields]);
   });
 });
+
+// The first four chapters were drawn before the figure learned to spiral or echo, and
+// must go on being exactly the pictures they were: spiral and echo are 0 in each.
+describe("the figure's later abilities", () => {
+  it("are off in the chapters that came before them", () => {
+    for (const id of ["rings", "grid", "orbit", "tunnel"]) {
+      expect(poses[id]!.spiral, id).toBe(0);
+      expect(poses[id]!.echo, id).toBe(0);
+    }
+  });
+  it("are the last two fields of the pose", () => {
+    expect(poseFields.slice(-2)).toEqual(["spiral", "echo"]);
+  });
+});

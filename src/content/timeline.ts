@@ -4,8 +4,12 @@
 // green and blue pulling apart, and that is held back until "turn", after
 // the demo it is modelled on, so that it means something when it comes.
 // Each chapter's hand-off into the next takes eight beats, about 4.3 s at
-// this tempo. `local` is where in its own course the scene is held: 0.375 for
-// the four that are held a few beats into their sixteen, 0.5 for the last.
+// this tempo, but turn's and spiral's take twelve (6.4 s): turn's winds the
+// tunnel into arms and spiral's unwinds them and unwraps the tunnel, and in
+// eight either pops (measured: turn>drift through a real move read as much as
+// a cut). `local` is where in its own
+// course the scene is held: 0.375 for those held a few beats into their
+// sixteen, 0.5 for the last.
 
 import type { Timeline } from "../timeline/timeline";
 
@@ -16,7 +20,12 @@ export const timeline: Timeline = {
     { id: "arrival", scene: "rings", handoffBeats: 8, local: 0.375, aberration: 0 },
     { id: "lattice", scene: "grid", handoffBeats: 8, local: 0.375, aberration: 0 },
     { id: "orbit", scene: "orbit", handoffBeats: 8, local: 0.375, aberration: 0.25 },
-    { id: "turn", scene: "tunnel", handoffBeats: 8, local: 0.375, aberration: 0.6 },
+    { id: "turn", scene: "tunnel", handoffBeats: 12, local: 0.375, aberration: 0.6 },
+    { id: "drift", scene: "drift", handoffBeats: 8, local: 0.375, aberration: 0.5 },
+    { id: "coil", scene: "coil", handoffBeats: 8, local: 0.375, aberration: 0.5 },
+    { id: "spiral", scene: "spiral", handoffBeats: 12, local: 0.375, aberration: 0.6 },
+    { id: "prism", scene: "prism", handoffBeats: 8, local: 0.375, aberration: 0.8 },
+    { id: "echo", scene: "echo", handoffBeats: 8, local: 0.375, aberration: 0.5 },
     { id: "rest", scene: "rings", handoffBeats: 8, local: 0.5, aberration: 0.4 },
   ],
 };

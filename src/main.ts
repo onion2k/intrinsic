@@ -83,6 +83,9 @@ const syncArrival = () => {
   const id = ids[arrived]!;
   history.replaceState(null, "", formatAddress(id));
   railButtons.forEach((b, i) => (i === arrived ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")));
+  // On a window too short for every tick the rail scrolls, and the wheel moves the film, not
+  // the rail: so the rail brings the current tick into view (and nothing moves where all fit).
+  railButtons[arrived]?.scrollIntoView({ block: "nearest" });
   if (announce) announce.textContent = `${headingOf(id)}, chapter ${arrived + 1} of ${ids.length}`;
 };
 
@@ -207,6 +210,7 @@ const api: TestApi = {
     director.seek(position);
     moved();
   },
+  beginMove: () => director.beginMove(),
   seekHandoff: (fromId, t) => {
     const held = handoffFrame(timeline, fromId, t);
     director.seek(held.position);

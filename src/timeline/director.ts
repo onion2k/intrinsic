@@ -34,7 +34,7 @@ export interface Director {
   readonly position: number;
   /** Seconds of ambient motion; frozen when motion is reduced. */
   readonly clock: number;
-  /** What the clock read when the move now under way (or last made) began; 0 before any. A seek leaves it, so a test that sets the position frame by frame sees the drift a real move does. */
+  /** What the clock read when the move now under way (or last made) began; 0 before any. A seek leaves it; `beginMove()` sets it, so a test that sets the position frame by frame sees what a real move does. */
   readonly moveClock: number;
   /** The hold it rests on, or is travelling to. */
   readonly hold: number;
@@ -45,6 +45,8 @@ export interface Director {
   goTo(index: number): void;
   /** Jumps straight to a position, as a test or a deep link does. */
   seek(position: number): void;
+  /** Starts the move clock now, as a move does, without moving: for a test that plays a move by seeking. */
+  beginMove(): void;
   setReducedMotion(reduced: boolean): void;
   /** Advances one fixed step. */
   step(): void;
@@ -115,6 +117,9 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
       hold = nearest(p);
       travelling = false;
       position = reduced ? rests[hold]! : Math.min(Math.max(p, 0), rests.at(-1)!);
+    },
+    beginMove() {
+      moveClock = clock;
     },
     setReducedMotion(r) {
       reduced = r;

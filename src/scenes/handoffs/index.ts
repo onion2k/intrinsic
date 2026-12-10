@@ -7,15 +7,25 @@
 // here, so a new order of chapters fails loudly rather than drawing a cut.
 // A new hand-off is added here and nowhere else.
 
+import coilSpiral from "./coil-spiral.glsl?raw";
+import driftCoil from "./drift-coil.glsl?raw";
+import echoRings from "./echo-rings.glsl?raw";
 import gridOrbit from "./grid-orbit.glsl?raw";
 import orbitTunnel from "./orbit-tunnel.glsl?raw";
+import prismEcho from "./prism-echo.glsl?raw";
 import ringsGrid from "./rings-grid.glsl?raw";
-import tunnelRings from "./tunnel-rings.glsl?raw";
+import spiralPrism from "./spiral-prism.glsl?raw";
+import tunnelDrift from "./tunnel-drift.glsl?raw";
 
 export const handoffs: Readonly<Record<string, string>> = {
   "rings>grid": ringsGrid,
   "grid>orbit": gridOrbit,
   "orbit>tunnel": orbitTunnel,
-  "tunnel>rings": tunnelRings,
+  "tunnel>drift": tunnelDrift,
+  "drift>coil": driftCoil,
+  "coil>spiral": coilSpiral,
+  "spiral>prism": spiralPrism,
+  "prism>echo": prismEcho,
+  "echo>rings": echoRings,
 };
 export const handoffKeys: readonly string[] = Object.keys(handoffs);

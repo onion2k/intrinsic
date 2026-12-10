@@ -11,7 +11,7 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_ORBIT;
   Pose B = POSE_TUNNEL;
   Pose P = A;
-  P.sides = mix(A.sides, B.sides, ramp(t, 0.0, 0.05));
+  P.shape = mix(A.shape, B.shape, ramp(t, 0.0, 0.05));
   P.flow = mix(A.flow, B.flow, ramp(t, 0.05, 0.08));
   P.polar = mix(A.polar, B.polar, ramp(t, 0.08, 0.7));
   P.fall = mix(A.fall, B.fall, ramp(t, 0.7, 1.0));

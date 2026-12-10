@@ -12,7 +12,7 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose B = POSE_GRID;
   Pose P = A;
   P.mass = mix(A.mass, B.mass, ramp(t, 0.0, 0.3));
-  P.sides = mix(A.sides, B.sides, ramp(t, 0.3, 0.65));
+  P.shape = mix(A.shape, B.shape, ramp(t, 0.3, 0.65));
   P.cross = mix(A.cross, B.cross, ramp(t, 0.65, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0 + s.pull * PULL, P, s);

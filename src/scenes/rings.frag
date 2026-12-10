@@ -4,8 +4,8 @@
 // This file is the pose and what the scene adds of its own (the mass, which
 // the figure draws from `mass`). A field, no main().
 
-// sides, cross, rounding, tone, polar, scale, aspect, fall, mass, swell, flow
-const Pose POSE_RINGS = Pose(64.0, 0.0, 0.0, 0.0, 0.0, 8.0, 24.0, 0.0, 1.0, 1.0, 0.0);
+// shape, cross, rounding, tone, polar, scale, aspect, fall, mass, swell, flow, spiral, echo
+const Pose POSE_RINGS = Pose(0.0, 0.0, 0.0, 0.0, 0.0, 8.0, 24.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0);
 
 float field_rings(vec2 p0, Side s) {
   return figure(p0 + s.pull * PULL, POSE_RINGS, s);

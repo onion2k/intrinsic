@@ -30,6 +30,12 @@ export interface TestApi {
   play(): void;
   seek(position: number): void;
   /**
+   * Starts the move clock at the current clock, as a real move does when it sets off, without
+   * moving: a test that plays a move by seeking frame by frame calls it at the move's start, or
+   * the figure sees a move begun at clock 0 and drifts as no real move does.
+   */
+  beginMove(): void;
+  /**
    * Puts the film at a point t (0 to 1) through the hand-off out of a chapter and
    * draws that hand-off's own picture there, even at 0 and 1, where seek() draws
    * the chapter alone. Any other move lets it go.

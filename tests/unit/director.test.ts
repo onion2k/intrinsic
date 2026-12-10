@@ -170,6 +170,17 @@ describe("director", () => {
     expect(d.moveClock).toBe(0);
   });
 
+  it("starts the move clock where a test says a move begins, without moving", () => {
+    const d = make();
+    run(d, 12);
+    const at = d.position;
+    d.beginMove();
+    expect(d.moveClock).toBeCloseTo(d.clock);
+    expect(d.moveClock).toBeGreaterThan(0);
+    expect(d.position).toBe(at);
+    expect(d.travelling).toBe(false);
+  });
+
   it("seeks at once to the nearest hold", () => {
     const d = make();
     d.seek(1.4);

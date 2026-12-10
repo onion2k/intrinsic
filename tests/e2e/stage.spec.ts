@@ -196,7 +196,7 @@ test("hand-offs criterion 1: each begins and ends on its chapters' own pictures"
     }
     return out;
   });
-  expect(r).toHaveLength(4);
+  expect(r).toHaveLength(timeline.chapters.length - 1);
   for (const p of r) {
     expect(p.startNext, `${p.pair}: the scene alone at its hold`).toBeNull();
     expect(p.endNext, `${p.pair}: the next scene alone at its hold`).toBeNull();
@@ -222,7 +222,7 @@ test("hand-offs criterion 1: each begins and ends on its chapters' own pictures"
 // smallest of the second.
 export const M1 = 0.28;
 test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the scenes' own motion", async ({ page }) => {
-  test.setTimeout(900000); // 4 x one move's steps, each drawn three times and read back on SwiftShader
+  test.setTimeout(1800000); // 9 moves' steps, each drawn three times and read back on SwiftShader
   await open(page);
   const r = await page.evaluate((moves) => {
     const api = window.__intrinsic!;
@@ -233,6 +233,7 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
       const n = moves[i]!;
       const snap = () => ({ h: api.measure()!.values, a: api.measureScene(from)!.values, b: api.measureScene(to)!.values });
       api.seek(api.holdPosition(from));
+      api.beginMove(); // as go(1) would: the move's clock starts here
       let prev = snap();
       let worst = -1, at = 0;
       for (let k = 1; k <= n; k++) {
@@ -267,16 +268,31 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
 // midway between the two: wider than the wobble, narrower than a cut.
 // Held on desk only: on phone the same cut in orbit>turn gives only 0.195, under its M, so the
 // check would not catch it there. Phone is held by M1, the same excess at film speed.
+// The second act, calibrated the same way, 2026-12-10, desk, at the test's own clocks (each move
+// is a fixed count of steps, so each hand-off is reached at the same clock every run), polished
+// then cut at t = 0.5 in all nine: turn>drift 0.184, 0.230; drift>coil 0.016, 0.047 (two close
+// pictures: even a cut is small); coil>spiral 0.012, 0.312; spiral>prism 0.273, 0.445;
+// prism>echo 0.004, 0.332; echo>rest 0.094, 0.492. The first three again: 0.055, 0.441;
+// 0.074, 0.461; 0.234, 0.320. turn>rest is gone with the second act. On the way the wrap was
+// found to roughen as the clock ran (the bands' flow, mixed in by polar), and was fixed in the
+// figure: real moves at clocks to 346 s stay bounded. turn's and spiral's moves are twelve beats:
+// in eight, turn>drift read as much as its cut.
 export const M: Record<string, number> = {
   "arrival>lattice": 0.25,
   "lattice>orbit": 0.27,
   "orbit>turn": 0.27,
-  "turn>rest": 0.44,
+  "turn>drift": 0.205,
+  "drift>coil": 0.033,
+  "coil>spiral": 0.18,
+  "spiral>prism": 0.34,
+  "prism>echo": 0.17,
+  "echo>rest": 0.28,
 };
 test("hand-offs criterion 2: through a real move, no hand-off pops beyond the scenes' own motion", async ({ page }, info) => {
   test.skip(info.project.name !== "desk", "calibrated on desk; phone is held by M1");
-  test.setTimeout(900000); // 4 moves, each step drawn three times and read back on SwiftShader
+  test.setTimeout(1800000); // 9 moves, each step drawn three times and read back on SwiftShader
   await open(page);
+  const moves = timeline.chapters.slice(0, -1).map((_, i) => travelSteps(timeline, i, i + 1));
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
     const share = (a: readonly number[], b: readonly number[]) => a.filter((v, i) => Math.abs(v - b[i]!) > 0.5).length / a.length;
@@ -301,7 +317,7 @@ test("hand-offs criterion 2: through a real move, no hand-off pops beyond the sc
     return out;
   });
   for (const p of r) {
-    expect(p.steps, `${p.pair}: a real move`).toBe(ONE_MOVE);
+    expect(p.steps, `${p.pair}: a real move`).toBe(moves[r.indexOf(p)]);
     expect(p.worst, `${p.pair}: the largest excess jump, at t = ${p.at.toFixed(2)} (all: ${JSON.stringify(r)})`).toBeLessThanOrEqual(M[p.pair]!);
   }
 });
@@ -606,7 +622,7 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   await open(page);
   const rail = page.getByRole("navigation", { name: "Chapters" });
   const buttons = rail.getByRole("button");
-  await expect(buttons).toHaveCount(5);
+  await expect(buttons).toHaveCount(timeline.chapters.length);
   const labels = await buttons.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   const headings = await page.locator("[data-chapter] :is(h1, h2)").evaluateAll((els) => els.map((e) => e.textContent));
   expect(labels).toEqual(headings);
@@ -617,7 +633,7 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   }
   const current = () => rail.locator('[aria-current="step"]').evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(await current()).toEqual(["Intrinsic"]);
-  await expect(page.locator(".announce")).toHaveText("Intrinsic, chapter 1 of 5");
+  await expect(page.locator(".announce")).toHaveText(`Intrinsic, chapter 1 of ${timeline.chapters.length}`);
 
   // The keyboard: Tab to the third button and press Enter.
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
@@ -626,7 +642,7 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   expect(await current(), "the rail follows arrival, not the request").toEqual(["Intrinsic"]);
   await settle(page);
   expect(await current()).toEqual(["Orbit"]);
-  await expect(page.locator(".announce")).toHaveText("Orbit, chapter 3 of 5");
+  await expect(page.locator(".announce")).toHaveText(`Orbit, chapter 3 of ${timeline.chapters.length}`);
 
   // Space on a focused button presses it: it must not also move the film.
   await press(page, "Space");
@@ -639,7 +655,46 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   await settle(page);
   expect((await state(page)).hold).toBe("turn");
   expect(await current()).toEqual(["Turn"]);
-  await expect(page.locator(".announce")).toHaveText("Turn, chapter 4 of 5");
+  await expect(page.locator(".announce")).toHaveText(`Turn, chapter 4 of ${timeline.chapters.length}`);
+
+  // The last tick: the ending, the far end of the film.
+  await buttons.last().click();
+  await frame(page);
+  await settle(page);
+  expect((await state(page)).hold).toBe("rest");
+  await expect(page.locator(".announce")).toHaveText(`Rest, chapter ${timeline.chapters.length} of ${timeline.chapters.length}`);
+});
+
+// Ten ticks of 44 px (the smallest target WCAG AAA allows) are 440 px: more than a short window
+// holds. There the ticks keep their size and the rail scrolls, centred only when they fit, so
+// neither end is cut off where it cannot be reached.
+test("on a short window the rail scrolls, and every tick keeps its size and is reached", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await open(page);
+  const rail = page.getByRole("navigation", { name: "Chapters" });
+  const buttons = rail.getByRole("button");
+  const fit = await rail.evaluate((r) => ({ scroll: r.scrollHeight, client: r.clientHeight, top: r.getBoundingClientRect().top, first: r.querySelector("button")!.getBoundingClientRect().top }));
+  expect(fit.scroll, "the ticks are taller than the window").toBeGreaterThan(fit.client);
+  expect(fit.first, "the first tick is not cut off the top").toBeGreaterThanOrEqual(fit.top);
+  for (const b of await buttons.all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  // The End key, not the rail: the current tick is brought into the rail's view on arrival.
+  await press(page, "End");
+  await settle(page);
+  expect((await state(page)).hold).toBe("rest");
+  const seen = await rail.evaluate((r) => {
+    const a = r.getBoundingClientRect(), b = r.querySelector('[aria-current="step"]')!.getBoundingClientRect();
+    return b.top >= a.top && b.bottom <= a.bottom;
+  });
+  expect(seen, "the current tick is in view").toBe(true);
+  await press(page, "Home");
+  await settle(page);
+  await buttons.last().click();
+  await frame(page);
+  await settle(page);
+  expect((await state(page)).hold).toBe("rest");
 });
 
 test("criterion 6: the hash follows arrival, and a hash opens the film there", async ({ page }) => {
@@ -670,7 +725,7 @@ test("criterion 6: the hash follows arrival, and a hash opens the film there", a
   await page.waitForFunction(() => window.__intrinsic !== undefined);
   expect(await state(page)).toMatchObject({ hold: "turn", travelling: false });
   expect((await state(page)).position).toBe(await page.evaluate(() => window.__intrinsic!.holdPosition("turn")));
-  await expect(page.locator(".announce")).toHaveText("Turn, chapter 4 of 5");
+  await expect(page.locator(".announce")).toHaveText(`Turn, chapter 4 of ${timeline.chapters.length}`);
 
   for (const bad of ["#nowhere", "#__proto__", "#%E0%A4%A"]) {
     await page.goto("about:blank");
@@ -700,7 +755,7 @@ test.describe("without script", () => {
     await page.goto("/");
     await expect(page.locator("#stage")).toBeHidden();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator(".card")).toHaveCount(5);
+    await expect(page.locator(".card")).toHaveCount(timeline.chapters.length);
     for (const card of await page.locator(".card").all()) await expect(card).toBeVisible();
     await expect(page.locator(".rail")).toHaveCount(0);
     // Criterion 11: the document scrolls natively.

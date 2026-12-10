@@ -7,12 +7,13 @@ how it is changed.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
-<!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses. -->
+<!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses, and the second act. -->
 
 The reader's wheel, keys and swipes move a playhead along a timeline
-counted in beats, one chapter to a move; the page never scrolls. The five
-chapters are one figure, posed five ways, each a step or two from its
-neighbours; a hand-off moves the pose one parameter at a time in one drawing,
+counted in beats, one chapter to a move; the page never scrolls. The ten
+chapters are one figure, posed ten ways, each a step or two from its
+neighbours: the tunnel of turn comes home to the rings of rest through a
+second act (drift, coil, spiral, prism, echo); a hand-off moves the pose one parameter at a time in one drawing,
 and each chapter's words are drawn inside it. Colour is only the red, green
 and blue pulling apart (aberration).
 
@@ -23,7 +24,7 @@ fails to install.
 
     npm run dev            the dev server, at http://localhost:5173
     npm run quick          types (tsc, src and tests) and unit tests (the pre-commit hook; ~2 s)
-    npm run check          all of it: the quick check, the audit, then the build and end-to-end tests (~10 min, most of it the pop checks)
+    npm run check          all of it: the quick check, the audit, then the build and end-to-end tests (~22 min, most of it the pop checks)
     npm run e2e            builds, serves dist/ on 4173 (vite preview), runs Playwright headless at desk and phone widths
     npm run build          types, then the build to dist/
     [format]               no formatter yet
@@ -39,7 +40,7 @@ Nothing writes a baseline yet: there are none.
 - **The thing itself, without its picture:** `src/timeline/`. `timeline.ts`:
   the chapters, `sample()` (a position to a `Frame`), `holds()`, `handoffFrame()`
   and `sceneFrame()`. `director.ts`: the eased playhead (`go`, `goTo`, a move of
-  8 beats, 4.3 s, exactly one hand-off) and the ambient clock, fixed 1/60 s
+  a chapter's `handoffBeats`, 8 beats, 4.3 s, but turn's and spiral's 12, exactly one hand-off) and the ambient clock, fixed 1/60 s
   steps. `gesture.ts`: the wheel and touch gate and `keyIntent()`. `address.ts`:
   a `#hash` against the chapter ids.
 - **The picture:** `src/gl/renderer.ts` (WebGL2) builds one program per scene (a
@@ -51,16 +52,19 @@ Nothing writes a baseline yet: there are none.
   texture per chapter (glyphs red, a blurred halo green, mips for the melt). A
   WebGPU renderer would meet the same `Renderer` interface.
 - **The figure and the poses:** `figure(p, Pose, Side)` in
-  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is eleven numbers
-  (`sides`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `fall`,
-  `mass`, `swell`, `flow`). `src/scenes/poses.ts` holds the pose table and the
+  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is thirteen numbers
+  (`shape`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `fall`,
+  `mass`, `swell`, `flow`, `spiral`, `echo`). `shape` is 0 round, 1 square, 2 triangle,
+  evenly between. A parameter is mixed into the figure's coordinates or its measure,
+  never as a blend of two finished fields: half way, that has edges everywhere and pops. `src/scenes/poses.ts` holds the pose table and the
   **slice table** (which parameter a hand-off moves, over which stretch of t);
   `tests/unit/poses.test.ts` holds it equal to the shaders' constants.
 - **Scenes:** `src/scenes/*.frag`: a `const Pose POSE_<SCENE>` and `field_<scene>(p,
   Side s)` = `figure(p + s.pull * PULL, POSE, s)` (above 0 is ink, in frame units),
   no `main()`. The field library (`fStripes`, `fCheck`, `fDisc`, `fXor`, `fHalftone`,
   `bound`, `fill`) is in the prelude. Registered in `src/scenes/index.ts` by scene
-  id (`rings`, `grid`, `orbit`, `tunnel`), which are not the chapter ids.
+  id (`rings`, `grid`, `orbit`, `tunnel`, `drift`, `coil`, `spiral`, `prism`, `echo`);
+  the first four are not their chapters' ids.
 - **Hand-offs:** `src/scenes/handoffs/<from>-<to>.glsl`, registered in
   `src/scenes/handoffs/index.ts` as `"from>to"` (scene ids). Each defines
   `handoff(p, Side a, Side b, t)`: pose A, then one `P.<param> = mix(A.<param>,
@@ -106,7 +110,9 @@ Nothing writes a baseline yet: there are none.
 to start paused. It offers:
 
 - `seek(position)`, `step(n, draw = true)` (n fixed steps, then one draw, waited for, so
-  nothing is left queued for the next test; `false` for state alone), `pause()`, `play()`.
+  nothing is left queued for the next test; `false` for state alone), `pause()`, `play()`,
+  `beginMove()` (the move clock starts now, as a real move's does: call it where a test plays a
+  move by seeking).
 - `seekHandoff(fromId, t)` draws that hand-off at t (ends included);
   `seekScene(id, position)` a chapter's plain scene there; `measureScene(id)`
   measures it at the current position without disturbing a move under way.
@@ -193,7 +199,7 @@ frames less the larger jump of the plain scenes at the same moments (the excess)
 At film speed (stepping film time at 1×) it never exceeds `M1` (0.28: the polished
 most is 0.246, a hard cut at t = 0.5 gives at least 0.305). Through a real move
 (`go(1)`, `step(1)`) it stays under `M`, one per hand-off, midway between its polished
-most and a hard cut's (one M cannot: turn>rest's 0.395 is above orbit>turn's cut, 0.320).
+most and a hard cut's (one M cannot: spiral>prism's 0.316 is above drift>coil's cut, 0.047).
 That check is desk only: on phone orbit>turn's cut reads 0.195, under its M. One change at a time is `tests/unit/handoffs.test.ts`.
 The plan's criterion 3 (a blend, not a cut) is gone: with neighbours this close it
 holds nothing the pop checks do not. Figures and dates: beside the constants.
