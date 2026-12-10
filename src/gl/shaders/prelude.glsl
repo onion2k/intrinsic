@@ -383,7 +383,12 @@ float figure(vec2 p, Pose P, Side s) {
   // so off it the screen stays flat and at its edge the two meet over a couple of cells.
   Torus T = Torus(0.0, vec2(0.0), vec2(0.0), 0.0);
   if (P.solid > 0.0 || P.skin > 0.0) T = torusAt(ps, turn, P.tilt);
-  float onSkin = P.skin * T.cover;
+  // The screen (dots, or square cells) does not slide from flat onto the surface: mixed, a cell
+  // is stretched between the two across the whole torus and through its hole. The dots on the
+  // torus shrink to nothing (skinDip, below), the coordinates change over the tenth of the
+  // move where nothing is drawn, and the dots grow back lying on it. The bands mix as before.
+  bool screen = P.rounding > 0.0 || P.tone > 0.0;
+  float onSkin = (screen ? smoothstep(0.45, 0.55, P.skin) : P.skin) * T.cover;
   q = mix(q, T.q, onSkin);
   q2 = mix(q2, T.q2, onSkin);
   vec2 dq = min(max(fwidth(q), vec2(1e-5)), max(fwidth(q2), vec2(1e-5)));
@@ -419,6 +424,9 @@ float figure(vec2 p, Pose P, Side s) {
     // A cell under a few pixels is a grey haze, not a dot: it goes, as a far end does.
     float haze = smoothstep(3.0, 8.0, cellFrame / pixelSize());
     size *= haze;
+    // Empty on the torus half way onto its skin (above), full at both ends.
+    float skinDip = smoothstep(0.15, 0.9, abs(2.0 * P.skin - 1.0));
+    size *= mix(1.0, skinDip, P.skin > 0.0 && P.skin < 1.0 ? T.cover : 0.0);
     // Part way through the wrap some cells are huge, and a plain dot in one is a big white egg: a dot
     // is held to about three cells' worth of the flat screen while the coordinates are mid-wrap, into
     // the tunnel or onto the torus's skin.
