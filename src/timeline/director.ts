@@ -1,7 +1,8 @@
 // Moves the playhead from one hold to the next, eased, one fixed step at a
-// time, and keeps the ambient clock that lets a still page breathe. The
-// reader never scrubs: a gesture asks for a neighbouring hold, the film
-// travels there and rests. Position is in chapters, so one move is exactly
+// time, and keeps the ambient clock that lets a still page breathe. By
+// chapters, a gesture asks for a neighbouring hold, the film travels there
+// and rests; scrolling freely, the reader scrubs the playhead as far as they
+// scroll, and once the input is quiet the film settles on the nearest hold. Position is in chapters, so one move is exactly
 // one hand-off, from t = 0 to 1; a jump of several plays each in turn.
 // Stepped, never waited on, so a test can drive it frame by frame.
 
@@ -10,6 +11,12 @@ import { holds, secondsPerBeat, type Timeline } from "./timeline";
 export const STEP = 1 / 60;
 /** Seconds each hand-off takes when a jump plays several in turn: quicker than a move of one chapter. */
 export const JUMP_LEG_SECONDS = 1.6;
+
+/** How long scrubbing must be quiet before the film settles on the nearest hold. */
+export const SETTLE_QUIET_SECONDS = 0.4;
+/** A settle's pace: seconds for each chapter of the way left, and the shortest a settle takes. */
+const SETTLE_SECONDS_PER_CHAPTER = 1.6;
+const SETTLE_LEAST_SECONDS = 0.25;
 
 // Counted in whole steps, rounded up past float dust, so a sum cannot leave a move a hair short.
 const stepsFor = (seconds: number) => Math.ceil(seconds / STEP - 1e-9);
@@ -45,6 +52,12 @@ export interface Director {
   goTo(index: number): void;
   /** Jumps straight to a position, as a test or a deep link does. */
   seek(position: number): void;
+  /**
+   * Moves the playhead at once by this many chapters (of either sign), stopping a move where it
+   * is and clamped to the film; the film counts as travelling until, quiet for
+   * SETTLE_QUIET_SECONDS, it has settled on the nearest hold. Nothing under reduced motion.
+   */
+  scrub(chapters: number): void;
   /** Starts the move clock now, as a move does, without moving: for a test that plays a move by seeking. */
   beginMove(): void;
   setReducedMotion(reduced: boolean): void;
@@ -63,6 +76,9 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
   let clock = 0;
   let moveClock = 0;
   let travelling = false;
+  // Scrubbed off a hold and waiting for quiet; the steps it has been quiet.
+  let scrubbed = false;
+  let quietSteps = 0;
   let from = position;
   let stepsTaken = 0;
   let totalSteps = 0;
@@ -73,16 +89,31 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
   const land = () => {
     position = rests[hold]!;
     travelling = false;
+    scrubbed = false;
   };
 
   const travelTo = (index: number) => {
-    if (travelling || index === hold) return;
+    if (travelling) return;
+    // Part way after a scrub, a move goes on from where the film is, even to the hold it is nearest.
+    if (!scrubbed && index === hold) return;
+    if (!scrubbed) moveClock = clock;
+    scrubbed = false;
     hold = index;
-    moveClock = clock;
     if (reduced) return land();
     from = position;
     stepsTaken = 0;
-    totalSteps = travelSteps(timeline, Math.round(from), index);
+    totalSteps = Math.max(1, travelSteps(timeline, Math.round(from), index));
+    travelling = true;
+  };
+
+  const settle = () => {
+    scrubbed = false;
+    hold = nearest(position);
+    const left = Math.abs(rests[hold]! - position);
+    if (left < 1e-9) return land();
+    from = position;
+    stepsTaken = 0;
+    totalSteps = Math.max(stepsFor(SETTLE_LEAST_SECONDS), stepsFor(SETTLE_SECONDS_PER_CHAPTER * left));
     travelling = true;
   };
 
@@ -100,7 +131,7 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
       return hold;
     },
     get travelling() {
-      return travelling;
+      return travelling || scrubbed;
     },
     go(dir) {
       const index = hold + dir;
@@ -116,7 +147,17 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
     seek(p) {
       hold = nearest(p);
       travelling = false;
+      scrubbed = false;
       position = reduced ? rests[hold]! : Math.min(Math.max(p, 0), rests.at(-1)!);
+    },
+    scrub(chapters) {
+      if (reduced || !Number.isFinite(chapters)) return;
+      if (!travelling && !scrubbed) moveClock = clock;
+      travelling = false;
+      scrubbed = true;
+      quietSteps = 0;
+      position = Math.min(Math.max(position + chapters, rests[0]!), rests.at(-1)!);
+      hold = nearest(position);
     },
     beginMove() {
       moveClock = clock;
@@ -129,6 +170,11 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
     step() {
       if (reduced) return;
       clock += STEP;
+      if (scrubbed) {
+        quietSteps += 1;
+        if (quietSteps >= stepsFor(SETTLE_QUIET_SECONDS)) settle();
+        return;
+      }
       if (!travelling) return;
       stepsTaken += 1;
       if (stepsTaken >= totalSteps) return land();

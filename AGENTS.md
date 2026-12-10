@@ -115,6 +115,8 @@ Nothing writes a baseline yet: there are none.
 `window.__intrinsic` (`src/test-api.ts`, built in `main.ts`). Open `/?test`
 to start paused. It offers:
 
+- `setScrollFree(on)`: the wheel and swipes scrub (as the toggle at the rail's foot, or
+  `?scroll=free`), or move a chapter at a time.
 - `seek(position)`, `step(n, draw = true)` (n fixed steps, then one draw, waited for, so
   nothing is left queued for the next test; `false` for state alone), `pause()`, `play()`,
   `beginMove()` (the move clock starts now, as a real move's does: call it where a test plays a
@@ -123,7 +125,7 @@ to start paused. It offers:
   `seekScene(id, position)` a chapter's plain scene there; `measureScene(id)`
   measures it at the current position without disturbing a move under way.
   `go(dir)` and `goTo(id)` call the director as the wheel, keys and rail do.
-- `state()`: renderer, lost, paused, reducedMotion, position, hold (a chapter id,
+- `state()`: renderer, lost, paused, reducedMotion, scrollFree, position, hold (a chapter id,
   where the film rests or is travelling to), travelling, clock, chapter, next, mix,
   aberration, beatPhase.
 - `measure()` and `measureRect(rect)` draw and measure at once, with `values` for
@@ -142,8 +144,11 @@ For anything new, check what it does:
 - **the timeline:** the first chapter at 0, the last chapter (it has no
   next, so it has no hand-off), and positions past either end; reordering
   chapters is refused by name until the new pair has a hand-off
-- **input while travelling:** wheel, keys, swipes and rail clicks are ignored
-  until the film rests, and wheel momentum for 200 ms after. One gesture, one chapter
+- **input while travelling:** by chapters, wheel, keys, swipes and rail clicks are ignored
+  until the film rests, and wheel momentum for 200 ms after. One gesture, one chapter.
+  Scrolling freely, the wheel (`SCRUB_WHEEL_PX` a chapter) and a swipe (a screen's height)
+  scrub at once, stopping a move where it is; 0.4 s quiet, the film settles on the nearest
+  hold, and until then counts as travelling. Reduced motion moves by chapters either way
 - **the ends:** nothing moves back from the first hold or forward from the
   last; Home and End go to them
 - **a hand-off:** one program draws the figure at the pose between the two
@@ -187,9 +192,9 @@ The nine points here: unit tests in `tests/unit/`; a step through the test API i
 
 **The fuzzer** is `tests/e2e/fuzz.spec.ts`: seeds 1 to 5, 300 actions each, desk
 only (21 to 30 s a seed in parallel, 90 s allowed): wheel of 30 to 200 px either way, the eight keys, a
-rail click, a swipe, `step(1..150)`. After each `checkInvariants()` holds: the
+rail click, a swipe, the scroll toggle, `step(1..258)`. After each `checkInvariants()` holds: the
 position is within the film; the hold is a chapter; at rest the position is the
-hold's and the hash `#<hold>`; WebGL2, not lost; no page or console error. A
+hold's and the hash `#<hold>`; the toggle shows the scroll mode; WebGL2, not lost; no page or console error. A
 failure names the seed and action (replay: `npx playwright test fuzz.spec.ts -g
 "seed 3"`). A seed in which a kind of action never ran fails.
 

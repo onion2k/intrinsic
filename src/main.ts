@@ -12,7 +12,7 @@ import { handoffKeys, handoffs } from "./scenes/handoffs";
 import { describe, type TestApi } from "./test-api";
 import { createDirector, STEP } from "./timeline/director";
 import { formatAddress, parseAddress } from "./timeline/address";
-import { createGestureGate, keyIntent } from "./timeline/gesture";
+import { createGestureGate, keyIntent, swipeScrub, wheelScrub } from "./timeline/gesture";
 import { beatPhaseAt, chapterStart, handoffFrame, holds, sample, sceneFrame, validateTimeline, type Frame } from "./timeline/timeline";
 
 validateTimeline(timeline, sceneIds, handoffKeys);
@@ -57,6 +57,12 @@ const draw = () => {
   });
 };
 
+// How the wheel and swipes move the film: a chapter at a time, or scrubbed freely. The address
+// may ask for free (`?scroll=free`); the toggle at the foot of the rail changes it. Nothing is
+// saved. Under reduced motion every move is a chapter's, whichever is chosen.
+let scrollFree = params.get("scroll") === "free";
+const scrubbing = () => scrollFree && !motionQuery.matches;
+
 let paused = testing;
 let last = performance.now();
 let carry = 0;
@@ -72,6 +78,8 @@ const chapterIndex = (id: string) => {
 // page is a rail, a live region and a hash. All of it waits on the renderer.
 let arrived = -1;
 let railButtons: HTMLButtonElement[] = [];
+let railMarker: HTMLElement | null = null;
+let setScrollFree = (on: boolean) => void (scrollFree = on);
 const announce = document.querySelector<HTMLElement>(".announce");
 const headingOf = (id: string) =>
   document.querySelector(`section[data-chapter="${id}"] :is(h1, h2)`)?.textContent?.trim() ?? id;
@@ -89,6 +97,17 @@ const syncArrival = () => {
   if (announce) announce.textContent = `${headingOf(id)}, chapter ${arrived + 1} of ${ids.length}`;
 };
 
+// The rail's marker sits where the playhead is, between the ticks, so a move reads as a move.
+const placeMarker = () => {
+  if (!railMarker || railButtons.length === 0) return;
+  const p = Math.min(Math.max(director.position, rests[0]!), rests.at(-1)!);
+  const i = Math.min(Math.floor(p - rests[0]!), railButtons.length - 2);
+  const f = p - rests[0]! - Math.max(i, 0);
+  const centre = (b: HTMLButtonElement) => b.offsetTop + b.offsetHeight / 2;
+  const a = railButtons[Math.max(i, 0)]!, b = railButtons[Math.max(i, 0) + 1] ?? a;
+  railMarker.style.transform = `translateY(${centre(a) + (centre(b) - centre(a)) * f}px)`;
+};
+
 const loop = (now: number) => {
   if (!paused) {
     carry = Math.min(carry + (now - last) / 1000, STEP * 5);
@@ -99,6 +118,7 @@ const loop = (now: number) => {
     draw();
   }
   syncArrival();
+  placeMarker();
   last = now;
   requestAnimationFrame(loop);
 };
@@ -106,6 +126,7 @@ const loop = (now: number) => {
 // After input, a paused page (a test) draws and syncs at once; a running one does it next frame.
 const moved = () => {
   syncArrival();
+  placeMarker();
   if (paused) draw();
 };
 
@@ -118,6 +139,11 @@ if (renderer) {
     (e) => {
       e.preventDefault();
       const px = e.deltaMode === 1 ? e.deltaY * lineHeight : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+      if (scrubbing()) {
+        director.scrub(wheelScrub(px));
+        moved();
+        return;
+      }
       const dir = gate.wheel(px, performance.now(), director.travelling);
       if (dir) {
         director.go(dir);
@@ -142,11 +168,13 @@ if (renderer) {
     moved();
   });
 
+  let touchY: number | null = null;
   addEventListener(
     "touchstart",
     (e) => {
       const t = e.touches[0];
       if (t) gate.touchStart(t.clientY, performance.now());
+      touchY = t ? t.clientY : null;
     },
     { passive: false },
   );
@@ -156,6 +184,12 @@ if (renderer) {
       e.preventDefault();
       const t = e.touches[0];
       if (!t) return;
+      if (scrubbing()) {
+        if (touchY !== null) director.scrub(swipeScrub(touchY, t.clientY, innerHeight));
+        touchY = t.clientY;
+        moved();
+        return;
+      }
       const dir = gate.touchMove(t.clientY, performance.now(), director.travelling);
       if (dir) {
         director.go(dir);
@@ -164,8 +198,12 @@ if (renderer) {
     },
     { passive: false },
   );
-  addEventListener("touchend", () => gate.touchEnd());
-  addEventListener("touchcancel", () => gate.touchEnd());
+  const touchOver = () => {
+    gate.touchEnd();
+    touchY = null;
+  };
+  addEventListener("touchend", touchOver);
+  addEventListener("touchcancel", touchOver);
 
   // The rail: one button per chapter, built from the sections.
   const nav = document.createElement("nav");
@@ -182,7 +220,28 @@ if (renderer) {
     nav.append(button);
     return button;
   });
+  railMarker = document.createElement("span");
+  railMarker.className = "rail-marker";
+  railMarker.setAttribute("aria-hidden", "true");
+  nav.append(railMarker);
   document.body.append(nav);
+
+  // The scroll toggle, at the foot of the rail: by chapters, or freely.
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "scroll-toggle";
+  toggle.setAttribute("aria-label", "Scroll freely");
+  const showToggle = () => toggle.setAttribute("aria-pressed", String(scrollFree));
+  showToggle();
+  toggle.addEventListener("click", () => {
+    scrollFree = !scrollFree;
+    showToggle();
+  });
+  document.body.append(toggle);
+  setScrollFree = (on) => {
+    scrollFree = on;
+    showToggle();
+  };
 
   // A hash from outside names a chapter, or nothing.
   addEventListener("hashchange", () => {
@@ -203,6 +262,7 @@ draw();
 requestAnimationFrame(loop);
 
 const api: TestApi = {
+  setScrollFree: (on) => setScrollFree(on),
   pause: () => void (paused = true),
   play: () => void (paused = false),
   seek: (position) => {
@@ -248,6 +308,7 @@ const api: TestApi = {
     lost: renderer?.lost ?? false,
     paused,
     reducedMotion: motionQuery.matches,
+    scrollFree,
     position: director.position,
     hold: timeline.chapters[director.hold]!.id,
     travelling: director.travelling,

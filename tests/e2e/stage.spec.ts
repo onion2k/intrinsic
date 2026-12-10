@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { timeline } from "../../src/content/timeline";
 import { travelSteps } from "../../src/timeline/director";
+import { SCRUB_WHEEL_PX } from "../../src/timeline/gesture";
 import { frame, press, swipe, wheel } from "./input";
 
 // Steps to move one chapter, and to land the longest move there is (Home or
@@ -38,11 +39,11 @@ const state = (page: Page) => page.evaluate(() => window.__intrinsic!.state());
 // the wheel's 200 ms quiet window that criterion 2 times on the wall clock.
 const settle = (page: Page) => page.evaluate((n) => window.__intrinsic!.step(n, false), LONGEST_MOVE + 2);
 
-const open = async (page: Page) => {
+const open = async (page: Page, url = "/?test") => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?test");
+  await page.goto(url);
   await page.waitForFunction(() => window.__intrinsic !== undefined);
   return errors;
 };
@@ -823,4 +824,68 @@ test.describe("without script", () => {
     await page.mouse.wheel(0, 300);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   });
+});
+
+// Free scrolling (the toggle at the rail's foot, or `?scroll=free`): the wheel
+// scrubs the playhead, a chapter for SCRUB_WHEEL_PX of it, a hand-off played as
+// far as the reader scrolls, and once the wheel is quiet the film settles on the
+// nearest chapter, where the hash follows. The toggle is clicked as a reader does.
+test("scrolling freely, the wheel plays a hand-off part way, then the film settles on the nearest chapter", async ({ page }) => {
+  await open(page);
+  const toggle = page.locator(".scroll-toggle");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  expect((await state(page)).scrollFree).toBe(true);
+  await wheel(page, 0.4 * SCRUB_WHEEL_PX);
+  let s = await state(page);
+  expect(s.position, "0.4 of a chapter on").toBeCloseTo(0.4, 2);
+  expect(s).toMatchObject({ travelling: true, chapter: "arrival", next: "lattice" });
+  await wheel(page, 0.3 * SCRUB_WHEEL_PX);
+  s = await state(page);
+  expect(s.position, "scrolling on plays on").toBeCloseTo(0.7, 2);
+  expect(s.mix, "the hand-off part way").toBeGreaterThan(0.6);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  s = await state(page);
+  expect(s).toMatchObject({ travelling: false, hold: "lattice", position: 1 });
+  expect(new URL(page.url()).hash).toBe("#lattice");
+  await wheel(page, -0.3 * SCRUB_WHEEL_PX);
+  s = await state(page);
+  expect(s.position, "and back").toBeCloseTo(0.7, 2);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).hold, "settles forward again: 0.7 is nearer lattice").toBe("lattice");
+  await toggle.click();
+  await wheel(page, 0.4 * SCRUB_WHEEL_PX);
+  expect((await state(page)).hold, "by chapters again, a wheel moves a whole chapter").toBe("orbit");
+});
+
+test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page }) => {
+  await open(page, "/?test&scroll=free");
+  expect((await state(page)).scrollFree).toBe(true);
+  const h = await page.evaluate(() => innerHeight);
+  await swipe(page, 0.8 * h, 0.3 * h);
+  const s = await state(page);
+  expect(s.position, "half a screen up is half a chapter on").toBeCloseTo(0.5, 2);
+  expect(s.travelling).toBe(true);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).travelling).toBe(false);
+});
+
+test("the rail's marker follows the playhead between the ticks", async ({ page }) => {
+  await open(page);
+  const markerAt = () =>
+    page.evaluate(() => {
+      const m = document.querySelector<HTMLElement>(".rail-marker")!.getBoundingClientRect();
+      const ticks = Array.from(document.querySelectorAll<HTMLElement>(".rail button")).map((b) => {
+        const r = b.getBoundingClientRect();
+        return r.top + r.height / 2;
+      });
+      return { y: m.top + m.height / 2, ticks };
+    });
+  let m = await markerAt();
+  expect(Math.abs(m.y - m.ticks[0]!)).toBeLessThan(2);
+  await page.evaluate(() => window.__intrinsic!.seek(1.5));
+  await frame(page);
+  m = await markerAt();
+  expect(Math.abs(m.y - (m.ticks[1]! + m.ticks[2]!) / 2), "half way between the second tick and the third").toBeLessThan(2);
 });

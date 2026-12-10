@@ -1,6 +1,6 @@
 # Overnight: free scrolling, the torus wrap, checkerboards, colour, eight new chapters, words that move
 
-State: building, part 2 of 6.
+State: building, part 3 of 6.
 
 ## Context
 
@@ -39,7 +39,7 @@ Built on a local branch, `overnight`, from the crisp commit, a commit for each p
 ## Parts
 
 - [x] 1. The torus wrap empties and refills. Check: the pop checks for orbit>shade, shade>skin and skin>slice; the film read.
-- [ ] 2. Free scrolling and the rail's marker: the director's `scrub()` and settle (unit tests first), the toggle, `?scroll=free`, the fuzzer's scrub action, the e2e (wheel and swipe scrub a hand-off part way, then settle). Check: quick, e2e for input, fuzzer.
+- [x] 2. Free scrolling and the rail's marker: the director's `scrub()` and settle (unit tests first), the toggle, `?scroll=free`, the fuzzer's scrub action, the e2e (wheel and swipe scrub a hand-off part way, then settle). Check: quick, e2e for input, fuzzer.
 - [ ] 3. The four parameters, and the tone (frame, compose, palette, tokens). Check: unit tests (poses, shaders, timeline), holds pictured.
 - [ ] 4. Eight chapters and their hand-offs; Ms calibrated for every new pair (polished against a cut at t = 0.5); films read. Check: seams, glyphs, pop checks.
 - [ ] 5. Words that move. Check: the words tests (clear of the rail, 35% ink, glyphs), a new test that each block sits in its place, the films.

@@ -10,6 +10,16 @@ export const WHEEL_PX = 60;
 export const SWIPE_PX = 40;
 /** How long the wheel must be silent before the gate opens again. */
 export const QUIET_MS = 200;
+/**
+ * Scrolling freely, the wheel's pixels for one chapter: a firm flick of a mouse wheel (about
+ * five notches) or a long stroke of a trackpad. A swipe takes a screen's height for one.
+ */
+export const SCRUB_WHEEL_PX = 600;
+
+/** Scrolling freely: the chapters a wheel event moves, forward for a positive delta. */
+export const wheelScrub = (px: number) => px / SCRUB_WHEEL_PX;
+/** Scrolling freely: the chapters a finger's move up the screen (from `fromY` to `y`) moves. */
+export const swipeScrub = (fromY: number, y: number, screenHeight: number) => (fromY - y) / Math.max(screenHeight, 1);
 
 export type Direction = -1 | 0 | 1;
 export type KeyIntent = -1 | 1 | "first" | "last" | null;

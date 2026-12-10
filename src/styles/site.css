@@ -172,6 +172,53 @@ a:focus-visible {
   margin-top: -1px;
 }
 
+/* The marker: where the playhead is, sliding between the ticks as the film moves. */
+.rail-marker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 20px;
+  height: var(--focus);
+  margin-top: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+/* The scroll toggle sits at the rail's foot, over it; the rail keeps its last tick clear of it. */
+.rail {
+  padding-bottom: var(--rail-width);
+}
+
+.scroll-toggle {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: var(--rail-width);
+  height: var(--rail-width);
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* By chapters: three short ticks. Freely: one unbroken line. */
+.scroll-toggle::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  bottom: 12px;
+  width: var(--focus);
+  margin-left: -1px;
+  background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 8px);
+}
+
+.scroll-toggle[aria-pressed="true"]::before {
+  background: var(--ink);
+}
+
+.scroll-toggle:focus-visible,
 .rail button:focus-visible {
   outline: var(--focus) solid var(--ink);
   outline-offset: calc(-1 * var(--focus));
