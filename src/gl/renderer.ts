@@ -53,6 +53,12 @@ export interface Renderer {
   rebuildWords(): void;
   /** Like measure(), inside a rectangle of CSS pixels from the top left. */
   measureRect(rect: Rect): Measure;
+  /**
+   * Waits until the GPU has done every draw asked of it. A test that steps many frames
+   * without reading any queues the drawing, which then outlives the test and holds up the
+   * next page's load; on a busy machine past its timeout.
+   */
+  finish(): void;
   readonly lost: boolean;
 }
 
@@ -230,10 +236,15 @@ export function createWebGL2Renderer(
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
+  const pixel = new Uint8Array(4);
   return {
     kind: "webgl2",
     get lost() {
       return lost;
+    },
+    finish() {
+      // gl.finish() returns at once in Chromium; reading a pixel waits for the drawing.
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
     resize(w, h) {
       if (w === width && h === height) return;

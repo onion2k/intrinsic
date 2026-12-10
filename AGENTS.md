@@ -105,7 +105,8 @@ Nothing writes a baseline yet: there are none.
 `window.__intrinsic` (`src/test-api.ts`, built in `main.ts`). Open `/?test`
 to start paused. It offers:
 
-- `seek(position)`, `step(n)` (n fixed steps, then one draw), `pause()`, `play()`.
+- `seek(position)`, `step(n, draw = true)` (n fixed steps, then one draw, waited for, so
+  nothing is left queued for the next test; `false` for state alone), `pause()`, `play()`.
 - `seekHandoff(fromId, t)` draws that hand-off at t (ends included);
   `seekScene(id, position)` a chapter's plain scene there; `measureScene(id)`
   measures it at the current position without disturbing a move under way.

@@ -48,8 +48,11 @@ export interface TestApi {
    * scenes at every step of a real move.
    */
   measureScene(id: string): Measure | null;
-  /** Advances the director n fixed steps, then draws once. */
-  step(n?: number): void;
+  /**
+   * Advances the director n fixed steps, then draws once and waits for the drawing, unless
+   * draw is false: a test that reads only state need not pay for a picture at every step.
+   */
+  step(n?: number, draw?: boolean): void;
   state(): TestState;
   /** Asks the director for a neighbouring hold, as the wheel and keys do. */
   go(dir: -1 | 1): void;

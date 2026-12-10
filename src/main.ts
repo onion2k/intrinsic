@@ -229,11 +229,15 @@ const api: TestApi = {
     draw();
     return m;
   },
-  step: (n = 1) => {
+  step: (n = 1, drawn = true) => {
     heldFrame = null;
     for (let i = 0; i < n; i++) director.step();
-    moved();
+    // Not moved(): paused, that draws too, and its drawing would not be waited for.
+    syncArrival();
+    if (!drawn) return;
     draw();
+    // A step is done when its picture is: drawing left queued outlives the test.
+    renderer?.finish();
   },
   state: () => ({
     renderer: renderer?.kind ?? "none",

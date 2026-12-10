@@ -33,8 +33,10 @@ export const P = 0.15;
 // any hand-off, read up to 0.49, because the move runs the film at about 3.5x.
 
 const state = (page: Page) => page.evaluate(() => window.__intrinsic!.state());
-// Past the longest move, so the film has landed.
-const settle = (page: Page) => page.evaluate((n) => window.__intrinsic!.step(n), LONGEST_MOVE + 2);
+// Past the longest move, so the film has landed. State only: a test reads its pictures with
+// measure(), which draws, and a drawn step waits for its frame, which under load can outlast
+// the wheel's 200 ms quiet window that criterion 2 times on the wall clock.
+const settle = (page: Page) => page.evaluate((n) => window.__intrinsic!.step(n, false), LONGEST_MOVE + 2);
 
 const open = async (page: Page) => {
   const errors: string[] = [];
@@ -117,7 +119,8 @@ test("a move of one chapter is exactly one hand-off", async ({ page }) => {
       const chapters: string[] = [], mixes: number[] = [];
       let steps = 0;
       while (api.state().travelling && steps < 2000) {
-        api.step(1);
+        // State only: about 1,030 pictures nobody reads would cost about 23 s.
+        api.step(1, false);
         steps++;
         const s = api.state();
         chapters.push(`${s.chapter}>${s.next ?? ""}`);
@@ -139,6 +142,31 @@ test("a move of one chapter is exactly one hand-off", async ({ page }) => {
     expect(handed.at(-1)!, `${ids[i]}: t reaches the end`).toBeGreaterThan(0.99);
     expect(m.end, `${ids[i]}: lands on the next`).toEqual({ position: i + 1, chapter: ids[i + 1], next: null, travelling: false });
   }
+});
+
+// A step is done when its picture is. Drawing a test steps and never reads was left queued
+// on the GPU and outlived the test: about 23 s of it after this file's 1,030-step move, which
+// held up the next test's page load past its 30 s limit under the full check (2026-12-10).
+// So, after 100 steps, reading the frame takes no longer than three reads at rest; with the
+// drawing left queued it takes about 100 frames' worth.
+test("a step leaves no drawing queued", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const read = () => {
+      const t = performance.now();
+      api.measure();
+      return performance.now() - t;
+    };
+    read();
+    const rest = Math.max(read(), read(), read());
+    for (let i = 0; i < 100; i++) api.step(1);
+    const after = read();
+    for (let i = 0; i < 100; i++) api.step(1, false);
+    return { rest, after, afterStateOnly: read() };
+  });
+  expect(r.after, `a read after 100 steps took ${r.after.toFixed(0)} ms, at rest ${r.rest.toFixed(0)} ms`).toBeLessThanOrEqual(3 * r.rest);
+  expect(r.afterStateOnly, `a read after 100 state-only steps took ${r.afterStateOnly.toFixed(0)} ms, at rest ${r.rest.toFixed(0)} ms`).toBeLessThanOrEqual(3 * r.rest);
 });
 
 // Hand-offs, criterion 1: no seam where a hand-off begins or ends. At t = 0 the hand-off's own program draws
