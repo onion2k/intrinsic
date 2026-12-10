@@ -1,12 +1,13 @@
-// Draws a timeline frame with WebGL2: the scene on screen and, during a
-// transition, the one being cut to, each into a target of its own, then
-// one compose pass to the canvas. A WebGPU renderer would meet the same
-// Renderer interface, and main.ts would pick between them.
+// Draws a timeline frame with WebGL2: one scene program for a chapter at
+// rest, or, during a hand-off, the one program for that pair of chapters,
+// into a single target, then one compose pass to the canvas. A WebGPU
+// renderer would meet the same Renderer interface, and main.ts would pick
+// between them.
 
 import type { Palette } from "../palette";
-import { TRANSITIONS, type Frame } from "../timeline/timeline";
+import { sceneTime, type Frame } from "../timeline/timeline";
 import compose from "./shaders/compose.frag?raw";
-import prelude from "./shaders/prelude.glsl?raw";
+import { handoffSource, holdSource } from "./sources";
 import vertex from "./shaders/fullscreen.vert?raw";
 import { createWords, type Rect, type Words } from "./words";
 
@@ -14,9 +15,11 @@ export type { Rect };
 
 export interface RenderInput {
   readonly frame: Frame;
-  /** Seconds of ambient motion, added to the scene's time. */
+  /** Seconds of ambient motion: the scenes' time, and nothing else (sceneTime). */
   readonly clock: number;
-  /** 0 on the beat, from the clock and the playhead (beatPhaseAt). */
+  /** What the clock read when the move began (Director.moveClock): a hand-off's drift is measured from it. */
+  readonly moveClock: number;
+  /** 0 on the beat, from the clock alone (beatPhaseAt). */
   readonly beatPhase: number;
   /** 0 when motion is reduced, so nothing pulses. */
   readonly motion: number;
@@ -92,6 +95,8 @@ function uniform(gl: WebGL2RenderingContext, p: Program, name: string): WebGLUni
 export function createWebGL2Renderer(
   canvas: HTMLCanvasElement,
   scenes: Readonly<Record<string, string>>,
+  /** The hand-off sources by "from>to" scene ids: one program is built for each. */
+  handoffs: Readonly<Record<string, string>>,
   sections: readonly Element[] = [],
 ): Renderer | null {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: false });
@@ -101,8 +106,9 @@ export function createWebGL2Renderer(
   let width = 1;
   let height = 1;
   let programs = new Map<string, Program>();
+  let handoffPrograms = new Map<string, Program>();
   let composeProgram: Program;
-  let targets: [Target, Target];
+  let target: Target;
   let words: Words;
   let empty: WebGLTexture;
   let wordsOn = true;
@@ -123,19 +129,26 @@ export function createWebGL2Renderer(
     return { texture, framebuffer };
   };
 
-  const freeTargets = () => {
-    for (const t of targets ?? []) {
-      gl.deleteTexture(t.texture);
-      gl.deleteFramebuffer(t.framebuffer);
-    }
+  const freeTarget = () => {
+    if (!target) return;
+    gl.deleteTexture(target.texture);
+    gl.deleteFramebuffer(target.framebuffer);
   };
 
   // Everything the context holds, built again after a context is restored.
   const build = () => {
-    programs = new Map(Object.entries(scenes).map(([id, body]) => [id, link(gl, `${prelude}\n${body}`, id)]));
+    programs = new Map(Object.entries(scenes).map(([id, body]) => [id, link(gl, holdSource(id, body), id)]));
+    handoffPrograms = new Map(
+      Object.entries(handoffs).map(([key, body]) => {
+        const [from, to] = key.split(">") as [string, string];
+        const a = scenes[from], b = scenes[to];
+        if (a === undefined || b === undefined) throw new Error(`Hand-off "${key}" names a scene that does not exist`);
+        return [key, link(gl, handoffSource(from, a, to, b, body), key)];
+      }),
+    );
     composeProgram = link(gl, compose, "compose");
     gl.bindVertexArray(gl.createVertexArray());
-    targets = [makeTarget(), makeTarget()];
+    target = makeTarget();
     // One texture of words per chapter, and an empty one for when they are off.
     words?.dispose();
     words = createWords(gl, sections);
@@ -182,26 +195,38 @@ export function createWebGL2Renderer(
     return { mean, spread, chroma, chromaticShare: chromatic / values.length, values };
   };
 
-  // Words for a chapter; the scenes use unit 2 for A and 3 for B, the compose pass 0 and 1.
+  // Words for a chapter; the scenes use unit 2 for A and 3 for B, the compose pass 0.
   const wordsFor = (chapterIndex: number) => (wordsOn && chapterIndex < sections.length ? words.texture(chapterIndex) : null) ?? empty;
 
-  const drawScene = (target: Target, scene: string, input: RenderInput, local: number, seed: number, chapterIndex: number, unit: number) => {
-    const p = programs.get(scene);
-    if (!p) throw new Error(`No scene "${scene}"`);
+  const bindWords = (p: Program, name: string, unit: number, chapterIndex: number) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, wordsFor(chapterIndex));
+    gl.uniform1i(uniform(gl, p, name), unit);
+  };
+
+  // A chapter at rest (no `next`), or a hand-off from this chapter to the next, in one pass.
+  const drawScene = (input: RenderInput) => {
+    const f = input.frame;
+    const key = f.next ? `${f.chapter.scene}>${f.next.scene}` : null;
+    const p = key ? handoffPrograms.get(key) : programs.get(f.chapter.scene);
+    if (!p) throw new Error(key ? `No hand-off "${key}"` : `No scene "${f.chapter.scene}"`);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
     gl.viewport(0, 0, width, height);
     gl.useProgram(p.program);
-    const f = input.frame;
     gl.uniform2f(uniform(gl, p, "uResolution"), width, height);
-    gl.uniform1f(uniform(gl, p, "uTime"), input.clock + f.position);
-    gl.uniform1f(uniform(gl, p, "uLocal"), local);
-    gl.uniform1f(uniform(gl, p, "uBeat"), f.beat);
+    gl.uniform1f(uniform(gl, p, "uTime"), sceneTime(f, input.clock));
+    gl.uniform1f(uniform(gl, p, "uClock0"), input.moveClock);
     gl.uniform1f(uniform(gl, p, "uBeatPhase"), input.motion > 0 ? input.beatPhase : 1);
-    gl.uniform1f(uniform(gl, p, "uSeed"), seed);
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, wordsFor(chapterIndex));
-    gl.uniform1i(uniform(gl, p, "uWords"), unit);
     gl.uniform1f(uniform(gl, p, "uGlyphs"), glyphsOn ? 1 : 0);
+    gl.uniform1f(uniform(gl, p, "uLocalA"), f.local);
+    gl.uniform1f(uniform(gl, p, "uSeedA"), f.seed);
+    bindWords(p, "uWordsA", 2, f.chapterIndex);
+    if (f.next) {
+      gl.uniform1f(uniform(gl, p, "uLocalB"), f.nextLocal);
+      gl.uniform1f(uniform(gl, p, "uSeedB"), f.nextSeed);
+      gl.uniform1f(uniform(gl, p, "uT"), f.mix);
+      bindWords(p, "uWordsB", 3, f.chapterIndex + 1);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
@@ -217,30 +242,24 @@ export function createWebGL2Renderer(
       canvas.width = width;
       canvas.height = height;
       if (lost) return;
-      freeTargets();
-      targets = [makeTarget(), makeTarget()];
+      freeTarget();
+      target = makeTarget();
       words.rebuild(width, height);
     },
     render(input) {
       if (lost) return;
       const f = input.frame;
-      const [a, b] = targets;
-      drawScene(a, f.chapter.scene, input, f.local, f.seed, f.chapterIndex, 2);
-      if (f.next) drawScene(b, f.next.scene, input, 0, f.nextSeed, f.chapterIndex + 1, 3);
+      drawScene(input);
 
       const c = composeProgram;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, width, height);
       gl.useProgram(c.program);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, a.texture);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, b.texture);
-      gl.uniform1i(uniform(gl, c, "uA"), 0);
-      gl.uniform1i(uniform(gl, c, "uB"), 1);
+      gl.bindTexture(gl.TEXTURE_2D, target.texture);
+      gl.uniform1i(uniform(gl, c, "uScene"), 0);
       gl.uniform2f(uniform(gl, c, "uResolution"), width, height);
-      gl.uniform1f(uniform(gl, c, "uMix"), f.next ? f.mix : 0);
-      gl.uniform1i(uniform(gl, c, "uKind"), TRANSITIONS.indexOf(f.chapter.transition));
+      gl.uniform1f(uniform(gl, c, "uHandoff"), f.next ? f.mix : 0);
       gl.uniform1f(uniform(gl, c, "uSeed"), f.seed);
       gl.uniform1f(uniform(gl, c, "uAberration"), f.aberration);
       gl.uniform1f(uniform(gl, c, "uPulse"), input.motion * (1 - input.beatPhase) ** 4);

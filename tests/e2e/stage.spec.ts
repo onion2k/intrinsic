@@ -1,8 +1,40 @@
 import { expect, test, type Page } from "@playwright/test";
+import { timeline } from "../../src/content/timeline";
+import { travelSteps } from "../../src/timeline/director";
 import { frame, press, swipe, wheel } from "./input";
 
+// Steps to move one chapter, and to land the longest move there is (Home or
+// End, a jump of every chapter): from the director, never written down here.
+const LAST = timeline.chapters.length - 1;
+const ONE_MOVE = travelSteps(timeline, 0, 1);
+const LONGEST_MOVE = Math.max(ONE_MOVE, travelSteps(timeline, 0, LAST));
+
+// The plan's first criterion 2 threshold, P, kept as the record of why it was
+// replaced (see M1 below, 2026-12-10, on the user's decision): P was the most a hand-off may change between two
+// frames (1/60 s of film), as the share of the 16x16 sampled points whose
+// brightness flips by more than 0.5. Measured 2026-12-09 on the parent
+// commit's mask transitions, desk project, stepping the director's travel
+// one step at a time (144 steps) and each hold's ambient motion for 144
+// steps. Largest jump between consecutive frames while the travel is in a
+// transition (mix > 0, 14 pairs; the 95th percentile of the whole 144-step
+// travel in brackets, whose own max is 0.266, 0.195, 0.543, 0.566):
+//   arrival>lattice (iris)    0.266 (0.211)
+//   lattice>orbit (stripes)   0.188 (0.133)
+//   orbit>turn (tiles)        0.543 (0.465)
+//   turn>rest (iris)          0.566 (0.488)
+// A hold's own ambient motion, 144 steps at rest:
+//   arrival 0.0195 (0.0039)   lattice 0.0117 (0.0078)   orbit 0.0117 (0.0078)
+//   turn 0.1055 (0.0820)      rest 0.0156 (0.0039)
+// So P sits between the largest hold (turn, 0.1055) and the smallest
+// transition (lattice>orbit, 0.1875): 0.15.
+export const P = 0.15;
+// P could not hold: the same measure of the new hand-offs through a real move
+// (go(1), step(1)) read 0.25 to 0.82 a frame, and the plain scenes alone, outside
+// any hand-off, read up to 0.49, because the move runs the film at about 3.5x.
+
 const state = (page: Page) => page.evaluate(() => window.__intrinsic!.state());
-const settle = (page: Page) => page.evaluate(() => window.__intrinsic!.step(150));
+// Past the longest move, so the film has landed.
+const settle = (page: Page) => page.evaluate((n) => window.__intrinsic!.step(n), LONGEST_MOVE + 2);
 
 const open = async (page: Page) => {
   const errors: string[] = [];
@@ -20,7 +52,7 @@ test("every chapter draws a figure, not a blank", async ({ page }) => {
   for (const id of chapters) {
     const result = await page.evaluate((id) => {
       const api = window.__intrinsic!;
-      api.seek(api.chapterStart(id) + 2);
+      api.seek(api.holdPosition(id));
       return { state: api.state(), measure: api.measure() };
     }, id);
     expect(result.state.chapter).toBe(id);
@@ -35,41 +67,261 @@ test("a transition shows both scenes", async ({ page }) => {
   await open(page);
   const s = await page.evaluate(() => {
     const api = window.__intrinsic!;
-    api.seek(api.chapterStart("turn") - 0.6);
+    api.seek(api.holdPosition("turn") - 0.4);
     const during = api.state();
-    api.seek(api.chapterStart("turn") + 1);
+    api.seek(api.holdPosition("turn"));
     return { during, after: api.state() };
   });
   expect(s.during.chapter).toBe("orbit");
   expect(s.during.next).toBe("turn");
-  expect(s.during.mix).toBeGreaterThan(0);
+  expect(s.during.mix).toBeCloseTo(0.6);
   expect(s.during.aberration).toBeGreaterThan(0.25);
   expect(s.after.aberration).toBe(1);
 });
 
+// Revision criterion 1, through the picture: a scene runs on the ambient
+// clock alone, so at the same clock a chapter's own scene is the same picture
+// wherever the playhead is. (Before, its time was the clock plus the
+// position, and a move ran every scene at about 3.5 times its pace.)
+test("a scene's picture depends on the clock, not on the position", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    api.step(40);
+    const out: { id: string; differ: number }[] = [];
+    for (const id of api.chapters) {
+      const at = api.holdPosition(id);
+      api.seekScene(id, at);
+      const here = api.measure()!.values;
+      api.seekScene(id, at + 0.5);
+      const away = api.measure()!.values;
+      out.push({ id, differ: here.filter((v, i) => Math.abs(v - away[i]!) > 0.5).length / here.length });
+    }
+    return out;
+  });
+  for (const p of r) expect(p.differ, `${p.id} at another position, same clock (all: ${JSON.stringify(r)})`).toBe(0);
+});
+
+// Revision criterion 2, through the page: one move from a hold is one
+// hand-off. Every frame of go(1), stepped to rest, draws the chapter, or its
+// hand-off into the next, or the next alone; t only rises; it lands exactly.
+test("a move of one chapter is exactly one hand-off", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const out: Record<string, { chapters: string[]; mixes: number[]; end: { position: number; chapter: string; next: string | null; travelling: boolean }; steps: number }> = {};
+    for (let i = 0; i + 1 < api.chapters.length; i++) {
+      const from = api.chapters[i]!;
+      api.seek(api.holdPosition(from));
+      api.go(1);
+      const chapters: string[] = [], mixes: number[] = [];
+      let steps = 0;
+      while (api.state().travelling && steps < 2000) {
+        api.step(1);
+        steps++;
+        const s = api.state();
+        chapters.push(`${s.chapter}>${s.next ?? ""}`);
+        mixes.push(s.mix);
+      }
+      const e = api.state();
+      out[from] = { chapters, mixes, end: { position: e.position, chapter: e.chapter, next: e.next, travelling: e.travelling }, steps };
+    }
+    return out;
+  });
+  const ids = timeline.chapters.map((c) => c.id);
+  for (let i = 0; i + 1 < ids.length; i++) {
+    const m = r[ids[i]!]!;
+    const allowed = [`${ids[i]}>${ids[i + 1]}`, `${ids[i]}>`, `${ids[i + 1]}>`];
+    expect(m.chapters.filter((c) => !allowed.includes(c)), `${ids[i]}: a frame other than the chapter, its hand-off or the next`).toEqual([]);
+    expect(m.steps, `${ids[i]}: steps in a move of one chapter`).toBe(travelSteps(timeline, i, i + 1));
+    const handed = m.mixes.slice(0, -1);
+    for (let k = 1; k < handed.length; k++) expect(handed[k]!, `${ids[i]}: t only rises`).toBeGreaterThanOrEqual(handed[k - 1]!);
+    expect(handed.at(-1)!, `${ids[i]}: t reaches the end`).toBeGreaterThan(0.99);
+    expect(m.end, `${ids[i]}: lands on the next`).toEqual({ position: i + 1, chapter: ids[i + 1], next: null, travelling: false });
+  }
+});
+
+// Hand-offs, criterion 1: no seam where a hand-off begins or ends. At t = 0 the hand-off's own program draws
+// what the scene program draws at the hold (the same clock: the pulse is the clock's,
+// so a hold and its hand-off's start beat together), and at t = 1 what the next chapter's scene program draws
+// at its hold. Under 1% of the 256 sampled points may differ by more than 0.5.
+test("hand-offs criterion 1: each begins and ends on its chapters' own pictures", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const share = (a: readonly number[], b: readonly number[]) => a.filter((v, i) => Math.abs(v - b[i]!) > 0.5).length / a.length;
+    const out: { pair: string; start: number; end: number; startNext: string | null; endNext: string | null }[] = [];
+    api.step(5);
+    for (let i = 0; i + 1 < api.chapters.length; i++) {
+      const from = api.chapters[i]!, to = api.chapters[i + 1]!;
+      api.seekHandoff(from, 0);
+      const handoffStart = api.measure()!.values;
+      api.seek(api.holdPosition(from));
+      const startNext = api.state().next;
+      const sceneStart = api.measure()!.values;
+      api.seekHandoff(from, 1);
+      const handoffEnd = api.measure()!.values;
+      api.seek(api.holdPosition(to));
+      const endNext = api.state().next;
+      const sceneEnd = api.measure()!.values;
+      out.push({ pair: `${from}>${to}`, start: share(handoffStart, sceneStart), end: share(handoffEnd, sceneEnd), startNext, endNext });
+    }
+    return out;
+  });
+  expect(r).toHaveLength(4);
+  for (const p of r) {
+    expect(p.startNext, `${p.pair}: the scene alone at its hold`).toBeNull();
+    expect(p.endNext, `${p.pair}: the next scene alone at its hold`).toBeNull();
+    expect(p.start, `${p.pair} at t = 0`).toBeLessThan(0.01);
+    expect(p.end, `${p.pair} at t = 1`).toBeLessThan(0.01);
+  }
+});
+
+// Hand-offs, criterion 3: a blend, not a cut. Halfway through, at least 20% of
+// the sampled points differ (by more than 0.5) from chapter A's own scene and
+// from chapter B's, drawn at the same position and clock. Measured 2026-12-10
+// on desk, the least over the four hand-offs and both widths is in the
+// message of a failure; a hard cut at t = 0.5 puts one of the two at 0.
+const BLEND = 0.2;
+test("hand-offs criterion 3: at t = 0.5 the picture is neither chapter's own", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const share = (a: readonly number[], b: readonly number[]) => a.filter((v, i) => Math.abs(v - b[i]!) > 0.5).length / a.length;
+    api.step(5);
+    const out: { pair: string; fromA: number; fromB: number }[] = [];
+    for (let i = 0; i + 1 < api.chapters.length; i++) {
+      const from = api.chapters[i]!, to = api.chapters[i + 1]!;
+      api.seekHandoff(from, 0.5);
+      const position = api.state().position;
+      const mid = api.measure()!.values;
+      api.seekScene(from, position);
+      const a = api.measure()!.values;
+      api.seekScene(to, position);
+      const b = api.measure()!.values;
+      out.push({ pair: `${from}>${to}`, fromA: share(mid, a), fromB: share(mid, b) });
+    }
+    return out;
+  });
+  for (const p of r) {
+    expect(p.fromA, `${p.pair}: share differing from the first chapter (all: ${JSON.stringify(r)})`).toBeGreaterThanOrEqual(BLEND);
+    expect(p.fromB, `${p.pair}: share differing from the second chapter (all: ${JSON.stringify(r)})`).toBeGreaterThanOrEqual(BLEND);
+  }
+});
+
+// Hand-offs, criterion 2 (the 1x form): no pop inside a hand-off. The film is
+// stepped one director step at a time through each hand-off, the position
+// moving a whole move's worth in as many steps as a move takes (the ambient
+// clock moving 1/60 s a step, as in a move at its own pace), and at each pair of frames
+// the hand-off's jump (the share of the 16x16 points whose brightness flips by
+// more than 0.5) less the larger jump of the plain from-scene and the plain
+// to-scene between the same two moments (the film's own motion: `measureScene`)
+// is the excess. It never exceeds M1. This replaces the plan's first form (P,
+// above), which measured a real move at about 3.5x film speed, where the
+// scenes' own jumps already top 0.15 and swamp a cut.
+// Calibrated 2026-12-10, desk, three runs of the same figures (the picture is
+// deterministic, so the wobble is 0): the polished hand-offs' most and p95 over
+// the 130 pairs of each: arrival>lattice 0.090 (0.074), lattice>orbit 0.160
+// (0.141), orbit>turn 0.125 (0.078), turn>rest 0.246 (0.195). The mutation, a
+// hard cut at t = 0.5 in all four, gives most 0.512, 0.457, 0.441, 0.320 (p95
+// 0). M1 sits above the first set and below the smallest of the second.
+export const M1 = 0.28;
+test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the scenes' own motion", async ({ page }) => {
+  test.setTimeout(900000); // 4 x one move's steps, each drawn three times and read back on SwiftShader
+  await open(page);
+  const r = await page.evaluate((moves) => {
+    const api = window.__intrinsic!;
+    const share = (a: readonly number[], b: readonly number[]) => a.filter((v, i) => Math.abs(v - b[i]!) > 0.5).length / a.length;
+    const out: { pair: string; worst: number; at: number }[] = [];
+    for (let i = 0; i + 1 < api.chapters.length; i++) {
+      const from = api.chapters[i]!, to = api.chapters[i + 1]!;
+      const n = moves[i]!;
+      const snap = () => ({ h: api.measure()!.values, a: api.measureScene(from)!.values, b: api.measureScene(to)!.values });
+      api.seek(api.holdPosition(from));
+      let prev = snap();
+      let worst = -1, at = 0;
+      for (let k = 1; k <= n; k++) {
+        api.seek(api.holdPosition(from) + k / n);
+        api.step(1); // the clock goes on 1/60 s, the position stays
+        const cur = snap();
+        const excess = share(prev.h, cur.h) - Math.max(share(prev.a, cur.a), share(prev.b, cur.b));
+        if (excess > worst) (worst = excess), (at = k / n);
+        prev = cur;
+      }
+      out.push({ pair: `${from}>${to}`, worst, at });
+    }
+    return out;
+  }, timeline.chapters.slice(0, -1).map((_, i) => travelSteps(timeline, i, i + 1)));
+  for (const p of r) {
+    expect(p.worst, `${p.pair}: the largest excess jump, at t = ${p.at.toFixed(2)} (all: ${JSON.stringify(r)})`).toBeLessThanOrEqual(M1);
+  }
+});
+
+// Hand-offs, criterion 5: the letters melt. Halfway through, the glyphs the
+// hand-off draws (what turning them off changes inside the words' region,
+// the two chapters' blocks together) differ from chapter A's glyphs and from
+// chapter B's, each drawn alone at the same position and clock. The
+// glyphs are some 1% to 12% of the points of a text block, so 1% of the points
+// (3 of 256) must differ from each, as at criterion 9 of the holds.
+test("hand-offs criterion 5: mid hand-off the glyphs are neither chapter's own", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    api.step(5);
+    const glyphsAt = (draw: () => void, rect: { x: number; y: number; width: number; height: number }) => {
+      draw();
+      const on = api.measureRect(rect)!.values;
+      api.setGlyphs(false);
+      const off = api.measureRect(rect)!.values;
+      api.setGlyphs(true);
+      return on.map((v, i) => Math.abs(v - off[i]!) > 0.5);
+    };
+    const out: { pair: string; fromA: number; fromB: number }[] = [];
+    for (let i = 0; i + 1 < api.chapters.length; i++) {
+      const from = api.chapters[i]!, to = api.chapters[i + 1]!;
+      const ra = api.wordsRect(from), rb = api.wordsRect(to);
+      const x = Math.min(ra.x, rb.x), y = Math.min(ra.y, rb.y);
+      const rect = { x, y, width: Math.max(ra.x + ra.width, rb.x + rb.width) - x, height: Math.max(ra.y + ra.height, rb.y + rb.height) - y };
+      api.seekHandoff(from, 0.5);
+      const position = api.state().position;
+      const mid = glyphsAt(() => api.seekHandoff(from, 0.5), rect);
+      const a = glyphsAt(() => api.seekScene(from, position), rect);
+      const b = glyphsAt(() => api.seekScene(to, position), rect);
+      const diff = (p: boolean[], q: boolean[]) => p.filter((v, k) => v !== q[k]).length / p.length;
+      out.push({ pair: `${from}>${to}`, fromA: diff(mid, a), fromB: diff(mid, b) });
+    }
+    return out;
+  });
+  for (const p of r) {
+    expect(p.fromA, `${p.pair}: glyphs differing from the first chapter's (all: ${JSON.stringify(r)})`).toBeGreaterThan(0.01);
+    expect(p.fromB, `${p.pair}: glyphs differing from the second chapter's (all: ${JSON.stringify(r)})`).toBeGreaterThan(0.01);
+  }
+});
+
 // Criterion 7: the first two chapters are pure black and white, on every
-// beat and just after it. Lattice is stepped to its transition, where its
-// aberration begins to rise towards orbit's.
+// beat of the clock, and through the hand-off between them. A beat is the
+// clock's alone: the playhead no longer adds to it.
 test("arrival and lattice stay black and white through every beat", async ({ page }) => {
   await open(page);
   const samples = await page.evaluate(() => {
     const api = window.__intrinsic!;
-    const spb = (api.chapterStart("lattice") - api.chapterStart("arrival")) / 16;
+    const spb = 60 / 112;
     const out: { id: string; beat: number; off: number; chroma: number }[] = [];
-    for (const [id, beats] of [["arrival", 16], ["lattice", 12]] as const) {
-      for (let beat = 0; beat < beats; beat++) {
-        for (const off of [0, 0.05]) {
-          api.seek(api.chapterStart(id) + beat * spb + off);
-          out.push({ id, beat, off, chroma: api.measure()!.chroma });
-        }
-      }
-    }
-    // Then the clock alone, with the playhead resting on each hold: 18 beats' worth, a beat at a time.
+    // The clock alone, with the playhead resting on each hold: 18 beats' worth, a beat at a time.
     for (const id of ["arrival", "lattice"]) {
       api.seek(api.holdPosition(id));
       for (let beat = 0; beat < 18; beat++) {
         api.step(Math.round(spb * 60));
         out.push({ id: `${id} (clock)`, beat, off: 0, chroma: api.measure()!.chroma });
+      }
+    }
+    // Then through their hand-off, at twenty-one points, on and just after a beat of the clock.
+    for (let k = 0; k <= 20; k++) {
+      for (const off of [0, 3]) {
+        api.seekHandoff("arrival", k / 20);
+        api.step(off);
+        api.seekHandoff("arrival", k / 20);
+        out.push({ id: "arrival>lattice", beat: k, off, chroma: api.measure()!.chroma });
       }
     }
     return out;
@@ -180,7 +432,7 @@ test("the page's sections and the timeline's chapters are the same list", async 
 
 // Input, criteria 1 to 6. The page is paused and stepped, never waited on:
 // real wheel and key events go in, the director is stepped to the end of
-// the travel (TRAVEL is 144 fixed steps; 150 is past it), and the state is
+// the travel (the director's travelSteps, never a written number), and the state is
 // read back. After an event, one frame is awaited so the page has handled it.
 test("criterion 1: wheel and keys never scroll the document", async ({ page }) => {
   await open(page);
@@ -241,28 +493,48 @@ test("criterion 3: the keys and the swipe move", async ({ page }) => {
   expect((await state(page)).hold, "a swipe down goes back").toBe("arrival");
 });
 
-test("criterion 4: a move takes 2.4 s, eased, and lands exactly", async ({ page }) => {
+test("criterion 4: a move takes its hand-off's beats, eased, and lands exactly", async ({ page }) => {
   await open(page);
-  const r = await page.evaluate(() => {
+  const half = Math.floor(ONE_MOVE / 2);
+  const r = await page.evaluate((half) => {
     const api = window.__intrinsic!;
     const from = api.holdPosition("arrival");
     const to = api.holdPosition("lattice");
     api.go(1);
     api.step(1);
     const first = api.state().position;
-    api.step(71);
-    const half = api.state().position;
-    api.step(71);
+    api.step(half - 1);
+    const mid = api.state().position;
+    api.step(half - 1);
     const late = api.state();
     api.step(1);
-    return { from, to, first, half, late, end: api.state() };
-  });
-  // Eased in: the first step is far below a linear 1/144 of the way.
+    return { from, to, first, mid, late, end: api.state() };
+  }, half);
+  // Eased in: the first step is far below a linear 1/ONE_MOVE of the way.
   expect((r.first - r.from) / (r.to - r.from)).toBeLessThan(0.001);
-  expect((r.half - r.from) / (r.to - r.from)).toBeCloseTo(0.5, 2);
-  expect(r.late.travelling, "143 steps is not yet 2.4 s").toBe(true);
+  expect((r.mid - r.from) / (r.to - r.from)).toBeCloseTo(0.5, 2);
+  expect(r.late.travelling, "a step short of the move").toBe(true);
   expect(r.end.travelling).toBe(false);
   expect(r.end.position).toBe(r.to);
+});
+
+// The move's length is the hand-off's beats: eight at 112 bpm, 4.3 s, the
+// whole of the hand-off with nothing else in it.
+test("a move is 4.3 s long, and a jump is quicker for each chapter it passes", async ({ page }) => {
+  await open(page);
+  expect(ONE_MOVE / 60).toBeGreaterThan(4);
+  expect(ONE_MOVE / 60).toBeLessThan(4.6);
+  expect(travelSteps(timeline, 0, LAST) / LAST, "steps for each chapter of a jump").toBeLessThan(ONE_MOVE);
+  const s = await page.evaluate((n) => {
+    const api = window.__intrinsic!;
+    api.goTo(api.chapters.at(-1)!);
+    api.step(n - 1);
+    const before = api.state().travelling;
+    api.step(1);
+    return { before, after: api.state() };
+  }, travelSteps(timeline, 0, LAST));
+  expect(s.before, "a step short of the jump").toBe(true);
+  expect(s.after).toMatchObject({ travelling: false, hold: timeline.chapters.at(-1)!.id });
 });
 
 test.describe("criterion 4, with reduced motion", () => {

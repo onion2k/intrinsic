@@ -8,13 +8,14 @@ import { timeline } from "./content/timeline";
 import { createWebGL2Renderer, type Renderer } from "./gl/renderer";
 import { readPalette } from "./palette";
 import { sceneIds, scenes } from "./scenes";
+import { handoffKeys, handoffs } from "./scenes/handoffs";
 import { describe, type TestApi } from "./test-api";
 import { createDirector, STEP } from "./timeline/director";
 import { formatAddress, parseAddress } from "./timeline/address";
 import { createGestureGate, keyIntent } from "./timeline/gesture";
-import { beatPhaseAt, chapterStart, holds, sample, validateTimeline } from "./timeline/timeline";
+import { beatPhaseAt, chapterStart, handoffFrame, holds, sample, sceneFrame, validateTimeline, type Frame } from "./timeline/timeline";
 
-validateTimeline(timeline, sceneIds);
+validateTimeline(timeline, sceneIds, handoffKeys);
 
 const params = new URLSearchParams(location.search);
 const testing = params.has("test");
@@ -24,7 +25,7 @@ const director = createDirector(timeline, { reducedMotion: motionQuery.matches }
 const canvas = document.querySelector<HTMLCanvasElement>("#stage");
 let renderer: Renderer | null = null;
 try {
-  renderer = canvas ? createWebGL2Renderer(canvas, scenes, Array.from(document.querySelectorAll("section[data-chapter]"))) : null;
+  renderer = canvas ? createWebGL2Renderer(canvas, scenes, handoffs, Array.from(document.querySelectorAll("section[data-chapter]"))) : null;
 } catch (error) {
   console.error(error);
 }
@@ -40,11 +41,17 @@ const resize = () => {
   renderer.resize(Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));
 };
 
+// A test may hold the film at a hand-off's own t, even 0 or 1, where sample()
+// draws one chapter alone. Any other move of the film lets it go.
+let heldFrame: Frame | null = null;
+const currentFrame = () => heldFrame ?? sample(timeline, director.position);
+
 const draw = () => {
   renderer?.render({
-    frame: sample(timeline, director.position),
+    frame: currentFrame(),
     clock: director.clock,
-    beatPhase: beatPhaseAt(timeline, director.clock, director.position),
+    moveClock: director.moveClock,
+    beatPhase: beatPhaseAt(timeline, director.clock),
     motion: motionQuery.matches ? 0 : 1,
     palette,
   });
@@ -196,10 +203,34 @@ const api: TestApi = {
   pause: () => void (paused = true),
   play: () => void (paused = false),
   seek: (position) => {
+    heldFrame = null;
     director.seek(position);
     moved();
   },
+  seekHandoff: (fromId, t) => {
+    const held = handoffFrame(timeline, fromId, t);
+    director.seek(held.position);
+    heldFrame = held;
+    moved();
+  },
+  seekScene: (id, position) => {
+    const held = sceneFrame(timeline, id, position);
+    director.seek(position);
+    heldFrame = held;
+    moved();
+  },
+  measureScene: (id) => {
+    if (!renderer) return null;
+    const keep = heldFrame;
+    heldFrame = sceneFrame(timeline, id, director.position);
+    draw();
+    const m = renderer.measure();
+    heldFrame = keep;
+    draw();
+    return m;
+  },
   step: (n = 1) => {
+    heldFrame = null;
     for (let i = 0; i < n; i++) director.step();
     moved();
     draw();
@@ -213,8 +244,8 @@ const api: TestApi = {
     hold: timeline.chapters[director.hold]!.id,
     travelling: director.travelling,
     clock: director.clock,
-    ...describe(sample(timeline, director.position)),
-    beatPhase: beatPhaseAt(timeline, director.clock, director.position),
+    ...describe(currentFrame()),
+    beatPhase: beatPhaseAt(timeline, director.clock),
   }),
   measure: () => {
     if (!renderer) return null;
@@ -222,11 +253,13 @@ const api: TestApi = {
     return renderer.measure();
   },
   go: (dir) => {
+    heldFrame = null;
     director.go(dir);
     moved();
     draw();
   },
   goTo: (id) => {
+    heldFrame = null;
     director.goTo(chapterIndex(id));
     moved();
     draw();
@@ -249,5 +282,6 @@ const api: TestApi = {
   },
   rebuildWords: () => renderer?.rebuildWords(),
   chapters: timeline.chapters.map((c) => c.id),
+  scenes: timeline.chapters.map((c) => c.scene),
 };
 window.__intrinsic = api;

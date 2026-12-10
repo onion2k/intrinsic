@@ -16,4 +16,20 @@ describe("shaders", () => {
       expect(bare, file).toEqual([]);
     }
   });
+
+  // A hand-off turns one figure into another by driving the scenes' own parameters,
+  // so what it drives has to be there to call: the shared machinery in the prelude and
+  // each scene's helpers taking explicit values (the holds' look is held by the pictures).
+  it("offers a hand-off the helpers it builds on", () => {
+    const text = (name: string) => Object.entries(files).find(([f]) => f.endsWith(name))![1];
+    const prelude = text("prelude.glsl");
+    for (const fn of ["fNgon(vec2 p, float sides)", "fHalftone(vec2 q, float size, float roundness)", "converge(float rateDiff, float k, float period)", "bound(float f)"]) {
+      expect(prelude, fn).toContain(`float ${fn}`);
+    }
+    const scene = (name: string, fns: string[]) => fns.forEach((fn) => expect(text(name), `${name}: ${fn}`).toContain(fn));
+    scene("rings.frag", ["float rings_phaseOf(", "float rings_gravity(", "float rings_disc(", "vec2 rings_mass("]);
+    scene("grid.frag", ["float grid_swellBy(", "vec2 grid_qWith(", "float grid_turn("]);
+    scene("orbit.frag", ["float orbit_fieldWith("]);
+    scene("tunnel.frag", ["float tunnel_fieldWith(", "float tunnel_around(", "float tunnel_depth("]);
+  });
 });

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { timeline } from "../../src/content/timeline";
 import { formatAddress } from "../../src/timeline/address";
+import { travelSteps } from "../../src/timeline/director";
 import { createRandom } from "../../src/timeline/random";
 import { frame, press, swipe, wheel } from "./input";
 
@@ -9,6 +11,9 @@ import { frame, press, swipe, wheel } from "./input";
 // plays again exactly: `npx playwright test fuzz.spec.ts -g "seed 3"`.
 const SEEDS = [1, 2, 3, 4, 5];
 const ACTIONS = 300;
+// A step action may be as long as one move (258 steps, 4.3 s), so one can land a move and the reader's
+// next input is not always ignored for being mid-travel. It was 1 to 150 when a move took 144.
+const MOST_STEPS = travelSteps(timeline, 0, 1);
 const KEYS = ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Space", "Shift+Space", "Home", "End"];
 
 /**
@@ -87,7 +92,7 @@ for (const seed of SEEDS) {
         await swipe(page, up ? 600 : 100, up ? 600 - length : 100 + length);
         counts.swipe = (counts.swipe ?? 0) + 1;
       } else {
-        const n = int(1, 150);
+        const n = int(1, MOST_STEPS);
         action = `step ${n}`;
         await page.evaluate((n) => window.__intrinsic!.step(n), n);
         counts.step = (counts.step ?? 0) + 1;

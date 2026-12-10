@@ -11,6 +11,7 @@ export interface TestState {
   readonly lost: boolean;
   readonly paused: boolean;
   readonly reducedMotion: boolean;
+  /** In chapters: a hold is a whole number, k + t is t through the hand-off out of chapter k. */
   readonly position: number;
   /** The id of the chapter whose hold the film rests on or travels to. */
   readonly hold: string;
@@ -20,7 +21,7 @@ export interface TestState {
   readonly next: string | null;
   readonly mix: number;
   readonly aberration: number;
-  /** Where the beat is, from the clock and the playhead, which is what the picture pulses by. */
+  /** Where the beat is, from the clock alone, which is what the picture pulses by. */
   readonly beatPhase: number;
 }
 
@@ -28,6 +29,25 @@ export interface TestApi {
   pause(): void;
   play(): void;
   seek(position: number): void;
+  /**
+   * Puts the film at a point t (0 to 1) through the hand-off out of a chapter and
+   * draws that hand-off's own picture there, even at 0 and 1, where seek() draws
+   * the chapter alone. Any other move lets it go.
+   */
+  seekHandoff(fromId: string, t: number): void;
+  /**
+   * Puts the film at a position and draws one chapter's own scene there, with
+   * its own words and seed and nothing handed off, at the same clock as a
+   * seekHandoff() would draw. Any other move lets it go.
+   */
+  seekScene(id: string, position: number): void;
+  /**
+   * Draws and measures one chapter's own scene at the film's current position
+   * and clock, as seekScene() would, but leaves the film exactly as it is (a
+   * move under way goes on), so a hand-off can be measured beside the plain
+   * scenes at every step of a real move.
+   */
+  measureScene(id: string): Measure | null;
   /** Advances the director n fixed steps, then draws once. */
   step(n?: number): void;
   state(): TestState;
@@ -37,6 +57,7 @@ export interface TestApi {
   goTo(id: string): void;
   /** Draws the current frame and measures it at once, before it is swapped away. */
   measure(): Measure | null;
+  /** Where a chapter's hold is, in chapters (its index). */
   chapterStart(id: string): number;
   /** The position of a chapter's hold, where the film rests on it. */
   holdPosition(id: string): number;
@@ -51,6 +72,8 @@ export interface TestApi {
   /** Lays the words out again from the page, as a resize does. */
   rebuildWords(): void;
   readonly chapters: readonly string[];
+  /** Each chapter's scene id, in the same order. */
+  readonly scenes: readonly string[];
 }
 
 export function describe(frame: Frame): Pick<TestState, "chapter" | "next" | "mix" | "aberration"> {
