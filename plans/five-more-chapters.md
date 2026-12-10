@@ -1,6 +1,6 @@
 # Five more chapters: a second act from the tunnel home to the rings
 
-State: building, part 7 of 7.
+State: landed on main at 628510c, 2026-12-10.
 
 Agreed 2026-12-10. Built on `main` (unprotected), as the last plan was.
 
