@@ -1,6 +1,6 @@
 # Seamless hand-offs: each chapter becomes the next
 
-State: building, part 16 of 16.
+State: landed on main at 67895f5, 2026-12-10.
 
 ## Context
 
