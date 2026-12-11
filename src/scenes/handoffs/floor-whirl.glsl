@@ -9,8 +9,10 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_FLOOR;
   Pose B = POSE_WHIRL;
   Pose P = A;
-  P.persp = mix(A.persp, B.persp, ramp(t, 0.0, 0.45));
-  P.twirl = mix(A.twirl, B.twirl, ramp(t, 0.5, 1.0));
+  P.persp = mix(A.persp, B.persp, ramp(t, 0.0, 0.4));
+  P.inkBy = mix(A.inkBy, B.inkBy, ramp(t, 0.4, 0.41));
+  P.inks = mix(A.inks, B.inks, ramp(t, 0.41, 0.47));
+  P.twirl = mix(A.twirl, B.twirl, ramp(t, 0.47, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0, P, s);
 }

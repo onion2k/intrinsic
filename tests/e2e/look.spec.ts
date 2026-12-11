@@ -32,6 +32,8 @@ async function pictures(page: Page, name: string) {
 }
 
 test("pictures of each chapter", async ({ page }, info) => {
+  // Twenty-six chapters, two pictures each, on SwiftShader at a phone's slower pace: past 30 s.
+  test.setTimeout(120000);
   await pictures(page, info.project.name);
 });
 
@@ -48,7 +50,8 @@ test.describe("at 320 by 640", () => {
 const HANDOFF_T = [0.1, 0.3, 0.5, 0.7, 0.9];
 
 test("pictures of each hand-off", async ({ page, context }, info) => {
-  test.setTimeout(120000);
+  // Twenty-five hand-offs at five points each: on the phone, past the two minutes twenty took.
+  test.setTimeout(300000);
   await page.goto("/?test");
   await page.waitForFunction(() => window.__intrinsic !== undefined);
   await page.evaluate(() => document.fonts.ready);

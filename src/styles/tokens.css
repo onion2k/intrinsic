@@ -5,9 +5,12 @@
  *
  * The page, and the film's first chapters, are black and white: their colour
  * comes only from the red, green and blue pulling apart (aberration). Later
- * chapters may name a tone (src/content/timeline.ts): a dark paper and an ink
- * that changes from the centre (ink) to the edge (ink2), each said here. The words are drawn
- * in whichever ink is under them, so both inks are at least 7:1 on their paper.
+ * chapters may name a tone (src/content/timeline.ts): a paper, three inks the
+ * figure chooses between (the first giving way to the second towards the edge),
+ * and an edge colour for borders. On black the inks add as light; on a white
+ * paper (press) they print over each other. The inks are full strength: the
+ * words are drawn in --ink on a dark paper and --paper on a light one, on their
+ * own cleared halo, and it is they that are held at 7:1 on every tone's paper.
  * The typeface is a placeholder: no direction has been agreed yet, and the
  * system stack stands in until one is.
  */
@@ -15,24 +18,56 @@
   --paper: #000000;
   --ink: #ffffff;
 
-  --tone-ember-paper: #1a0600;
-  --tone-ember-ink: #ffb000;
-  --tone-ember-ink2: #ff725e;
-  --tone-violet-paper: #0b0420;
-  --tone-violet-ink: #f2e9ff;
-  --tone-violet-ink2: #b28aff;
-  --tone-sea-paper: #00141c;
-  --tone-sea-ink: #7ff7e0;
-  --tone-sea-ink2: #4fa6ff;
-  --tone-acid-paper: #050805;
-  --tone-acid-ink: #d7ff3a;
-  --tone-acid-ink2: #19ff9c;
-  --tone-rose-paper: #1c0410;
-  --tone-rose-ink: #ffd6e8;
-  --tone-rose-ink2: #ff6ca0;
-  --tone-dusk-paper: #120a2a;
-  --tone-dusk-ink: #ffc38a;
-  --tone-dusk-ink2: #ff6fb4;
+  --tone-ember-paper: #000000;
+  --tone-ember-ink: #ffd000;
+  --tone-ember-ink2: #ff2200;
+  --tone-ember-ink3: #ff0066;
+  --tone-ember-edge: #ffffff;
+  --tone-violet-paper: #000000;
+  --tone-violet-ink: #c06bff;
+  --tone-violet-ink2: #4b2bff;
+  --tone-violet-ink3: #ff2d95;
+  --tone-violet-edge: #00f0ff;
+  --tone-sea-paper: #000000;
+  --tone-sea-ink: #00f0ff;
+  --tone-sea-ink2: #0060ff;
+  --tone-sea-ink3: #00ff66;
+  --tone-sea-edge: #ffffff;
+  --tone-acid-paper: #000000;
+  --tone-acid-ink: #c8ff00;
+  --tone-acid-ink2: #00ff66;
+  --tone-acid-ink3: #ff6a00;
+  --tone-acid-edge: #ffffff;
+  --tone-rose-paper: #000000;
+  --tone-rose-ink: #ffffff;
+  --tone-rose-ink2: #ffffff;
+  --tone-rose-ink3: #ffffff;
+  --tone-rose-edge: #ff2d95;
+  --tone-dusk-paper: #000000;
+  --tone-dusk-ink: #ffa300;
+  --tone-dusk-ink2: #ff0066;
+  --tone-dusk-ink3: #7a2bff;
+  --tone-dusk-edge: #ffffff;
+  --tone-signal-paper: #000000;
+  --tone-signal-ink: #ff1f8f;
+  --tone-signal-ink2: #ffe600;
+  --tone-signal-ink3: #00e5ff;
+  --tone-signal-edge: #ffffff;
+  --tone-press-paper: #ffffff;
+  --tone-press-ink: #00d4ff;
+  --tone-press-ink2: #ff1fa8;
+  --tone-press-ink3: #ffe100;
+  --tone-press-edge: #000000;
+  --tone-cross-paper: #000000;
+  --tone-cross-ink: #ff2440;
+  --tone-cross-ink2: #ff2440;
+  --tone-cross-ink3: #2a5bff;
+  --tone-cross-edge: #ffffff;
+  --tone-spectrum-paper: #000000;
+  --tone-spectrum-ink: #ff00aa;
+  --tone-spectrum-ink2: #ff3000;
+  --tone-spectrum-ink3: #0050ff;
+  --tone-spectrum-edge: #ffffff;
 
   --font-text: system-ui, sans-serif;
   --font-display: system-ui, sans-serif;

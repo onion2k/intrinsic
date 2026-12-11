@@ -50,7 +50,23 @@ describe("the figure's later abilities", () => {
     }
   });
   it("are the last fields of the pose, in the order they were learned", () => {
-    expect(poseFields.slice(-9)).toEqual(["spiral", "echo", "solid", "skin", "tilt", "persp", "twirl", "wobble", "kaleido"]);
+    expect(poseFields.slice(-17)).toEqual([
+      "spiral", "echo", "solid", "skin", "tilt", "persp", "twirl", "wobble", "kaleido",
+      "inks", "inkBy", "border", "slide", "travel", "morph", "arcs", "glide",
+    ]);
+  });
+  it("chooses the inks by one of the four ways the figure knows, a whole number", () => {
+    for (const [id, p] of Object.entries(poses)) {
+      expect([0, 1, 2, 3], id).toContain(p.inkBy);
+      expect(p.inks >= 0 && p.inks <= 1, id).toBe(true);
+    }
+  });
+  it("leave the colour and the tiles' motion off in every chapter drawn before them", () => {
+    const before = ["rings", "grid", "floor", "dazzle", "orbit", "shade", "skin", "slice", "tunnel", "drift", "coil", "spiral", "prism", "echo"];
+    for (const id of before) {
+      const p = poses[id]!;
+      expect([p.inks, p.border, p.slide, p.travel, p.morph, p.arcs, p.glide], id).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    }
   });
   it("leave the four plane warps off in every chapter drawn before them", () => {
     for (const id of ["rings", "grid", "orbit", "shade", "skin", "slice", "tunnel", "drift", "coil", "spiral", "prism", "echo"]) {

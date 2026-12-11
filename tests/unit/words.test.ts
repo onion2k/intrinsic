@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRIFT_RISE, DRIFT_SHARE, driftBetween, PLACES, placeBlock, placeOf, WIDE } from "../../src/gl/words";
+import { DRIFT_RISE, DRIFT_SHARE, driftBetween, PLACES, placeBlock, placeOf, WIDE, windowSize } from "../../src/gl/words";
 
 describe("where the words sit", () => {
   it("reads a section's place, top left when it names none, and refuses an unknown one by name", () => {
@@ -41,5 +41,18 @@ describe("the words' drift through a hand-off", () => {
   });
   it("rises where two chapters share a place", () => {
     expect(driftBetween(box(10, 10), box(10, 10), 1000, 800)).toEqual([0, DRIFT_RISE]);
+  });
+});
+
+describe("the window's letters", () => {
+  it("fill nine tenths of the stage's width", () => {
+    // A heading 200 px wide at 100 px type, on a stage 1000 wide and tall enough: 450 px type.
+    expect(windowSize(200, 100, 1000, 5000)).toBeCloseTo(450, 9);
+  });
+  it("are held to two fifths of the stage's height, a short word on a wide screen", () => {
+    expect(windowSize(50, 100, 2000, 700)).toBeCloseTo((0.4 * 700) / 0.7, 9);
+  });
+  it("draw nothing larger than the height allows for an empty heading", () => {
+    expect(windowSize(0, 100, 1000, 700)).toBeCloseTo(400, 9);
   });
 });

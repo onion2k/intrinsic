@@ -3,7 +3,8 @@
 // are the only place the words and their type are said: this reads the text
 // and the computed font of each heading and paragraph, lays them out with
 // Canvas2D at the canvas's pixel size, and uploads the result. Red holds
-// the glyphs, green a blurred halo over the padded text block, on black.
+// the glyphs, green a blurred halo over the padded text block, blue the
+// heading again as large as the stage will take (the window's letters), on black.
 // It is drawn on resize and when fonts load, never per frame. Each chapter's
 // block sits in its own place on the screen (the section's data-place), and a hand-off carries the words part way from one
 // place towards the next (driftBetween) as they melt.
@@ -40,6 +41,21 @@ interface Layout {
   readonly lines: Line[];
   readonly rect: Rect;
   readonly em: number;
+  /** The heading's text and font, without its size, for the window's letters. */
+  readonly heading: { readonly text: string; readonly font: (size: number) => string } | null;
+}
+
+/** The window's letters fill this share of the stage's width, and at most this share of its height. */
+export const WINDOW_WIDTH = 0.9;
+export const WINDOW_HEIGHT = 0.4;
+
+/**
+ * The size of type that sets a heading measured `measured` wide at `at` px to fill WINDOW_WIDTH of
+ * the stage, held to WINDOW_HEIGHT of its height (a cap is about 0.7 of the size).
+ */
+export function windowSize(measured: number, at: number, stageWidth: number, stageHeight: number): number {
+  const byWidth = measured > 0 ? (WINDOW_WIDTH * stageWidth * at) / measured : Infinity;
+  return Math.min(byWidth, (WINDOW_HEIGHT * stageHeight) / 0.7);
 }
 
 const TEXT_SELECTOR = "h1, h2, p";
@@ -117,6 +133,7 @@ function layoutSection(
   const maxWidth = maxCss * ratio;
 
   const lines: Line[] = [];
+  let heading: Layout["heading"] = null;
   let y = 0;
   let widest = 0;
   let em = 0;
@@ -126,6 +143,12 @@ function layoutSection(
     const size = (parseFloat(style.fontSize) || 16) * ratio;
     const lineHeight = (Number.isFinite(parseFloat(style.lineHeight)) ? parseFloat(style.lineHeight) : (parseFloat(style.fontSize) || 16) * 1.2) * ratio;
     const font = `${style.fontStyle === "italic" ? "italic " : ""}${style.fontWeight} ${size}px ${style.fontFamily}`;
+    if (!heading && /^H[12]$/.test(el.tagName)) {
+      heading = {
+        text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+        font: (px: number) => `${style.fontStyle === "italic" ? "italic " : ""}${style.fontWeight} ${px}px ${style.fontFamily}`,
+      };
+    }
     ctx.font = font;
     // The halo is measured in the paragraph's em, the smallest type in the block.
     em = em ? Math.min(em, size) : size;
@@ -139,7 +162,7 @@ function layoutSection(
   const place = placeOf((section as HTMLElement).dataset?.place);
   const at = placeBlock(place, widest / ratio, y / ratio, cssWidth, cssHeight);
   const rect: Rect = { x: at.x, y: at.y, width: widest / ratio, height: y / ratio };
-  return { lines, rect, em: em || 16 * ratio };
+  return { lines, rect, em: em || 16 * ratio, heading };
 }
 
 function drawLayout(ctx: CanvasRenderingContext2D, layout: Layout, width: number, height: number, ratio: number, padEm: number, blurEm: number) {
@@ -176,6 +199,17 @@ function drawLayout(ctx: CanvasRenderingContext2D, layout: Layout, width: number
   for (const line of layout.lines) {
     ctx.font = line.font;
     ctx.fillText(line.text, rect.x * ratio, rect.y * ratio + line.y);
+  }
+  // The window's letters, pure blue: the heading centred, as large as the stage takes.
+  if (layout.heading) {
+    const at = 100;
+    ctx.font = layout.heading.font(at);
+    const size = windowSize(ctx.measureText(layout.heading.text).width, at, width, height);
+    ctx.font = layout.heading.font(size);
+    ctx.fillStyle = "#00f";
+    ctx.textAlign = "center";
+    ctx.fillText(layout.heading.text, width / 2, height / 2);
+    ctx.textAlign = "left";
   }
   ctx.globalCompositeOperation = "source-over";
 }

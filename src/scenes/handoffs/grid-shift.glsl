@@ -1,4 +1,4 @@
-// grid > floor: the board tips over into a floor and a ceiling running to a horizon. Each slice is the only thing changing while it runs, so each
+// grid > shift: the rows of the board begin to slide, each against its neighbours, and take three inks. Each slice is the only thing changing while it runs, so each
 // end is exactly its chapter's own picture. The table is in src/scenes/poses.ts, held equal by a test.
 
 float stage(vec2 p, float t) {
@@ -7,9 +7,10 @@ float stage(vec2 p, float t) {
 
 float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_GRID;
-  Pose B = POSE_FLOOR;
+  Pose B = POSE_SHIFT;
   Pose P = A;
-  P.persp = mix(A.persp, B.persp, ramp(t, 0.0, 1.0));
+  P.slide = mix(A.slide, B.slide, ramp(t, 0.0, 0.6));
+  P.inks = mix(A.inks, B.inks, ramp(t, 0.6, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0, P, s);
 }

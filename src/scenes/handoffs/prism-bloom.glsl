@@ -9,7 +9,8 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_PRISM;
   Pose B = POSE_BLOOM;
   Pose P = A;
-  P.kaleido = mix(A.kaleido, B.kaleido, ramp(t, 0.0, 1.0));
+  P.kaleido = mix(A.kaleido, B.kaleido, ramp(t, 0.0, 0.75));
+  P.border = mix(A.border, B.border, ramp(t, 0.75, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0, P, s);
 }

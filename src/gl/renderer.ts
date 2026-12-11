@@ -4,7 +4,7 @@
 // renderer would meet the same Renderer interface, and main.ts would pick
 // between them.
 
-import { toneOf, type Palette } from "../palette";
+import { linear, toneOf, type Palette } from "../palette";
 import { sceneTime, type Frame } from "../timeline/timeline";
 import compose from "./shaders/compose.frag?raw";
 import { handoffSource, holdSource } from "./sources";
@@ -23,6 +23,8 @@ export interface RenderInput {
   readonly beatPhase: number;
   /** 0 when motion is reduced, so nothing pulses. */
   readonly motion: number;
+  /** The window (Director.window): at a hold, the picture seen only through the heading's big letters. */
+  readonly window: number;
   readonly palette: Palette;
 }
 
@@ -39,12 +41,22 @@ export interface Measure {
   readonly rgb: readonly number[];
 }
 
+/**
+ * What a measurement reads. By default the drawing: the scene target's ink coverage, before
+ * paper and ink are chosen, so a shape check measures the shape and not how it is coloured
+ * (a deep blue ink on black reads as nearly paper on the screen). `output` reads the screen
+ * as drawn, for the checks that are about colour.
+ */
+export interface MeasureOptions {
+  readonly output?: boolean;
+}
+
 export interface Renderer {
   readonly kind: "webgl2";
   resize(width: number, height: number): void;
   render(input: RenderInput): void;
-  /** Mean and spread of brightness, and of colour, over a grid of points, for tests. */
-  measure(): Measure;
+  /** Mean and spread of the drawing's coverage (or the screen's brightness), and colour, over a grid of points, for tests. */
+  measure(options?: MeasureOptions): Measure;
   /** Draws the chapters' words into their scenes (the default) or leaves them out. */
   setWords(on: boolean): void;
   /** Draws the words' halo and bend without their glyphs, so a test can tell the glyphs apart. */
@@ -54,7 +66,7 @@ export interface Renderer {
   /** Lays the words out again from the page. */
   rebuildWords(): void;
   /** Like measure(), inside a rectangle of CSS pixels from the top left. */
-  measureRect(rect: Rect): Measure;
+  measureRect(rect: Rect, options?: MeasureOptions): Measure;
   /**
    * Waits until the GPU has done every draw asked of it. A test that steps many frames
    * without reading any queues the drawing, which then outlives the test and holds up the
@@ -178,28 +190,31 @@ export function createWebGL2Renderer(
     build();
   });
 
-  // Reads a 16x16 grid of pixels inside a rectangle (canvas pixels, y up).
-  const sampleRect = (x0: number, y0: number, w: number, h: number): Measure => {
+  // Reads a 16x16 grid of pixels inside a rectangle (canvas pixels, y up), from the scene
+  // target (its red channel is the coverage) or from the screen.
+  const sampleRect = (x0: number, y0: number, w: number, h: number, options: MeasureOptions = {}): Measure => {
     const n = 16;
     const px = new Uint8Array(4);
     const values: number[] = [];
     const rgb: number[] = [];
     let chroma = 0;
     let chromatic = 0;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const output = options.output === true;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, output ? null : target.framebuffer);
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
         const sx = Math.min(width - 1, Math.max(0, Math.floor(x0 + ((x + 0.5) / n) * w)));
         const sy = Math.min(height - 1, Math.max(0, Math.floor(y0 + ((y + 0.5) / n) * h)));
         gl.readPixels(sx, sy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         const r = px[0]! / 255, g = px[1]! / 255, b = px[2]! / 255;
-        values.push((r + g + b) / 3);
+        values.push(output ? (r + g + b) / 3 : r);
         rgb.push(r, g, b);
         const gap = Math.max(r, g, b) - Math.min(r, g, b);
         chroma = Math.max(chroma, gap);
         if (gap > 0.1) chromatic++;
       }
     }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const mean = values.reduce((s, v) => s + v, 0) / values.length;
     const spread = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
     return { mean, spread, chroma, chromaticShare: chromatic / values.length, values, rgb };
@@ -228,6 +243,7 @@ export function createWebGL2Renderer(
     gl.uniform1f(uniform(gl, p, "uClock0"), input.moveClock);
     gl.uniform1f(uniform(gl, p, "uBeatPhase"), input.motion > 0 ? input.beatPhase : 1);
     gl.uniform1f(uniform(gl, p, "uGlyphs"), glyphsOn ? 1 : 0);
+    gl.uniform1f(uniform(gl, p, "uWindow"), f.next ? 0 : input.window);
     gl.uniform1f(uniform(gl, p, "uLocalA"), f.local);
     gl.uniform1f(uniform(gl, p, "uSeedA"), f.seed);
     bindWords(p, "uWordsA", 2, f.chapterIndex);
@@ -282,14 +298,24 @@ export function createWebGL2Renderer(
       gl.uniform1f(uniform(gl, c, "uPulse"), input.motion * (1 - input.beatPhase) ** 4);
       gl.uniform1f(uniform(gl, c, "uTime"), input.motion > 0 ? input.clock : 0);
       gl.uniform1f(uniform(gl, c, "uGrain"), 0.035);
+      // Every colour goes to the shader already in linear light, where compose mixes.
       const tone = toneOf(f, input.palette);
-      gl.uniform3fv(uniform(gl, c, "uPaper"), tone.paper);
-      gl.uniform3fv(uniform(gl, c, "uInk"), tone.ink);
-      gl.uniform3fv(uniform(gl, c, "uInk2"), tone.ink2);
+      gl.uniform3fv(uniform(gl, c, "uPaper"), linear(tone.paper));
+      gl.uniform3fv(uniform(gl, c, "uInk"), linear(tone.ink));
+      gl.uniform3fv(uniform(gl, c, "uInk2"), linear(tone.ink2));
+      gl.uniform3fv(uniform(gl, c, "uInk3"), linear(tone.ink3));
+      gl.uniform3fv(uniform(gl, c, "uEdge"), linear(tone.edge));
+      gl.uniform3fv(uniform(gl, c, "uLight"), linear(tone.light));
+      gl.uniform3fv(uniform(gl, c, "uPrint1"), linear(tone.printInks[0]));
+      gl.uniform3fv(uniform(gl, c, "uPrint2"), linear(tone.printInks[1]));
+      gl.uniform3fv(uniform(gl, c, "uPrint3"), linear(tone.printInks[2]));
+      gl.uniform3fv(uniform(gl, c, "uWordsDark"), linear(input.palette.ink));
+      gl.uniform3fv(uniform(gl, c, "uWordsLight"), linear(input.palette.paper));
+      gl.uniform1f(uniform(gl, c, "uPrint"), tone.print);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    measure() {
-      return sampleRect(0, 0, width, height);
+    measure(options) {
+      return sampleRect(0, 0, width, height, options);
     },
     setWords(on) {
       wordsOn = on;
@@ -301,10 +327,10 @@ export function createWebGL2Renderer(
     rebuildWords() {
       if (!lost) words.rebuild(width, height);
     },
-    measureRect(rect) {
+    measureRect(rect, options) {
       const sx = width / (canvas.clientWidth || width);
       const sy = height / (canvas.clientHeight || height);
-      return sampleRect(rect.x * sx, height - (rect.y + rect.height) * sy, rect.width * sx, rect.height * sy);
+      return sampleRect(rect.x * sx, height - (rect.y + rect.height) * sy, rect.width * sx, rect.height * sy, options);
     },
   };
 }

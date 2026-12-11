@@ -9,31 +9,40 @@
 
 import bloomEcho from "./bloom-echo.glsl?raw";
 import coilLagoon from "./coil-lagoon.glsl?raw";
-import dazzleOrbit from "./dazzle-orbit.glsl?raw";
+import conveyorOrbit from "./conveyor-orbit.glsl?raw";
+import crossingConveyor from "./crossing-conveyor.glsl?raw";
+import dazzleCrossing from "./dazzle-crossing.glsl?raw";
 import driftCoil from "./drift-coil.glsl?raw";
 import echoTide from "./echo-tide.glsl?raw";
 import floorWhirl from "./floor-whirl.glsl?raw";
-import gridFloor from "./grid-floor.glsl?raw";
+import gridShift from "./grid-shift.glsl?raw";
 import kaleidoDrift from "./kaleido-drift.glsl?raw";
 import lagoonSpiral from "./lagoon-spiral.glsl?raw";
+import moireRings from "./moire-rings.glsl?raw";
 import orbitShade from "./orbit-shade.glsl?raw";
 import prismBloom from "./prism-bloom.glsl?raw";
 import ringsGrid from "./rings-grid.glsl?raw";
 import shadeSkin from "./shade-skin.glsl?raw";
+import shiftWeave from "./shift-weave.glsl?raw";
 import skinSlice from "./skin-slice.glsl?raw";
 import sliceTunnel from "./slice-tunnel.glsl?raw";
 import spiralVortex from "./spiral-vortex.glsl?raw";
-import tideRings from "./tide-rings.glsl?raw";
+import tideMoire from "./tide-moire.glsl?raw";
 import tunnelKaleido from "./tunnel-kaleido.glsl?raw";
 import vortexPrism from "./vortex-prism.glsl?raw";
+import weaveFloor from "./weave-floor.glsl?raw";
 import whirlDazzle from "./whirl-dazzle.glsl?raw";
 
 export const handoffs: Readonly<Record<string, string>> = {
   "rings>grid": ringsGrid,
-  "grid>floor": gridFloor,
+  "grid>shift": gridShift,
+  "shift>weave": shiftWeave,
+  "weave>floor": weaveFloor,
   "floor>whirl": floorWhirl,
   "whirl>dazzle": whirlDazzle,
-  "dazzle>orbit": dazzleOrbit,
+  "dazzle>crossing": dazzleCrossing,
+  "crossing>conveyor": crossingConveyor,
+  "conveyor>orbit": conveyorOrbit,
   "orbit>shade": orbitShade,
   "shade>skin": shadeSkin,
   "skin>slice": skinSlice,
@@ -48,6 +57,7 @@ export const handoffs: Readonly<Record<string, string>> = {
   "prism>bloom": prismBloom,
   "bloom>echo": bloomEcho,
   "echo>tide": echoTide,
-  "tide>rings": tideRings,
+  "tide>moire": tideMoire,
+  "moire>rings": moireRings,
 };
 export const handoffKeys: readonly string[] = Object.keys(handoffs);

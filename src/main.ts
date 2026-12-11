@@ -20,7 +20,7 @@ validateTimeline(timeline, sceneIds, handoffKeys);
 const params = new URLSearchParams(location.search);
 const testing = params.has("test");
 const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-const director = createDirector(timeline, { reducedMotion: motionQuery.matches });
+const director = createDirector(timeline, { reducedMotion: motionQuery.matches, windowOnOpen: !testing });
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage");
 let renderer: Renderer | null = null;
@@ -56,6 +56,8 @@ const draw = () => {
     moveClock: director.moveClock,
     beatPhase: beatPhaseAt(timeline, director.clock),
     motion: motionQuery.matches ? 0 : 1,
+    // A frame a test holds is a picture of its own, never an arrival.
+    window: heldFrame ? 0 : director.window,
     palette,
   });
 };
@@ -286,12 +288,12 @@ const api: TestApi = {
     heldFrame = held;
     moved();
   },
-  measureScene: (id) => {
+  measureScene: (id, options) => {
     if (!renderer) return null;
     const keep = heldFrame;
     heldFrame = sceneFrame(timeline, id, director.position);
     draw();
-    const m = renderer.measure();
+    const m = renderer.measure(options);
     heldFrame = keep;
     draw();
     return m;
@@ -318,11 +320,12 @@ const api: TestApi = {
     clock: director.clock,
     ...describe(currentFrame()),
     beatPhase: beatPhaseAt(timeline, director.clock),
+    window: heldFrame ? 0 : director.window,
   }),
-  measure: () => {
+  measure: (options) => {
     if (!renderer) return null;
     draw();
-    return renderer.measure();
+    return renderer.measure(options);
   },
   go: (dir) => {
     heldFrame = null;
@@ -347,10 +350,10 @@ const api: TestApi = {
     draw();
   },
   wordsRect: (id) => renderer!.wordsRect(chapterIndex(id)),
-  measureRect: (rect) => {
+  measureRect: (rect, options) => {
     if (!renderer) return null;
     draw();
-    return renderer.measureRect(rect);
+    return renderer.measureRect(rect, options);
   },
   rebuildWords: () => renderer?.rebuildWords(),
   chapters: timeline.chapters.map((c) => c.id),

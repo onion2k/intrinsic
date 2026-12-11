@@ -176,6 +176,7 @@ test("a step leaves no drawing queued", async ({ page }) => {
 // so a hold and its hand-off's start beat together), and at t = 1 what the next chapter's scene program draws
 // at its hold. Under 1% of the 256 sampled points may differ by more than 0.5.
 test("hand-offs criterion 1: each begins and ends on its chapters' own pictures", async ({ page }) => {
+  test.setTimeout(180000); // 25 pairs, four pictures each: over 30 s in the full check, beside the pop checks
   await open(page);
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
@@ -222,9 +223,16 @@ test("hand-offs criterion 1: each begins and ends on its chapters' own pictures"
 // lattice>orbit 0.074, orbit>turn 0.172, turn>rest 0.246. The mutation, a hard cut at t = 0.5
 // in all four, gives most 0.441, 0.457, 0.305, 0.500. M1 sits above the first set and below the
 // smallest of the second.
+// Again 2026-12-11, for the 26-chapter film, on coverage (the scene target's red, so colour
+// cannot hide a pop), desk and phone: the polished most is 0.266 (shift>weave, desk), then
+// vortex>prism 0.262 and floor>whirl 0.246; a hard cut at t = 0.5 in all 25 gives at least 0.30
+// (turn>kaleido, phone), but for shade>skin, whose two pictures are so close that its cut is
+// 0.16 on either: that pair is held by its M, below, as before. Three moves read as cuts at
+// first and were slowed or redrawn, not given room: shift>weave 0.328, weave>floor 0.320 and
+// floor>whirl 0.301 (the arcs' measure streamed ten bands inward, however slow the move).
 export const M1 = 0.28;
 test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the scenes' own motion", async ({ page }) => {
-  test.setTimeout(1800000); // 20 moves' steps, each drawn three times and read back on SwiftShader
+  test.setTimeout(6000000); // 25 moves' steps, each drawn three times and read back on SwiftShader: about 15 min on desk alone, over 45 in the full check, where three such tests share the machine
   await open(page);
   const r = await page.evaluate((moves) => {
     const api = window.__intrinsic!;
@@ -297,31 +305,39 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
 // but the whole plane winding or unwinding fast enough to flip a third of the points each frame.
 // floor's and whirl's moves became 14 beats and vortex's 16, and whirl>dazzle and vortex>prism
 // were re-sliced, before these figures.
+// Calibrated again 2026-12-11 for the 26-chapter film, desk, on coverage, each pair's polished
+// most and its hard cut at t = 0.5 (in that order, in the comment), its M midway. The frame
+// that lands is left out: it opens the window, a cut on purpose, held by the window's test.
 export const M: Record<string, number> = {
-  "arrival>lattice": 0.27,
-  "lattice>floor": 0.359,
-  "floor>whirl": 0.293,
-  "whirl>dazzle": 0.236,
-  "dazzle>orbit": 0.221,
-  "orbit>shade": 0.217,
-  "shade>skin": 0.059,
-  "skin>slice": 0.289,
-  "slice>turn": 0.301,
-  "turn>kaleido": 0.189,
-  "kaleido>drift": 0.324,
-  "drift>coil": 0.268,
-  "coil>lagoon": 0.156,
-  "lagoon>spiral": 0.188,
-  "spiral>vortex": 0.156,
-  "vortex>prism": 0.281,
-  "prism>bloom": 0.23,
-  "bloom>echo": 0.236,
-  "echo>tide": 0.133,
-  "tide>rest": 0.273,
+  "arrival>lattice": 0.262, // 0.035, 0.488
+  "lattice>shift": 0.252, // 0.074, 0.430
+  "shift>weave": 0.373, // 0.250, 0.496
+  "weave>floor": 0.350, // 0.266, 0.434
+  "floor>whirl": 0.340, // 0.289, 0.391
+  "whirl>dazzle": 0.398, // 0.219, 0.578
+  "dazzle>crossing": 0.268, // 0.019, 0.516
+  "crossing>conveyor": 0.324, // 0.207, 0.441
+  "conveyor>orbit": 0.242, // 0.094, 0.391
+  "orbit>shade": 0.238, // 0.066, 0.410
+  "shade>skin": 0.092, // 0.023, 0.160
+  "skin>slice": 0.309, // 0.078, 0.539
+  "slice>turn": 0.312, // 0.141, 0.484
+  "turn>kaleido": 0.221, // 0.090, 0.352
+  "kaleido>drift": 0.334, // 0.254, 0.414
+  "drift>coil": 0.363, // 0.082, 0.644
+  "coil>lagoon": 0.254, // 0.027, 0.480
+  "lagoon>spiral": 0.258, // 0.047, 0.469
+  "spiral>vortex": 0.312, // 0.168, 0.457
+  "vortex>prism": 0.373, // 0.309, 0.438
+  "prism>bloom": 0.322, // 0.121, 0.523
+  "bloom>echo": 0.303, // 0.129, 0.477
+  "echo>tide": 0.205, // 0.062, 0.348
+  "tide>moire": 0.246, // 0.019, 0.473
+  "moire>rest": 0.258, // 0.074, 0.441
 };
 test("hand-offs criterion 2: through a real move, no hand-off pops beyond the scenes' own motion", async ({ page }, info) => {
   test.skip(info.project.name !== "desk", "calibrated on desk; phone is held by M1");
-  test.setTimeout(1800000); // 20 moves (11 min on desk), each step drawn three times and read back on SwiftShader
+  test.setTimeout(6000000); // 25 moves, each step drawn three times and read back on SwiftShader: about 14 min on desk alone, over 45 in the full check
   await open(page);
   const moves = timeline.chapters.slice(0, -1).map((_, i) => travelSteps(timeline, i, i + 1));
   const r = await page.evaluate(() => {
@@ -339,6 +355,9 @@ test("hand-offs criterion 2: through a real move, no hand-off pops beyond the sc
         api.step(1);
         steps++;
         const cur = snap();
+        // The landing frame opens the window (the heading's letters), a cut on purpose, held by
+        // the window's own test: what is measured here is the hand-off, so that frame is not.
+        if (api.state().window > 0) break;
         const excess = share(prev.h, cur.h) - Math.max(share(prev.a, cur.a), share(prev.b, cur.b));
         if (excess > worst) (worst = excess), (at = api.state().mix);
         prev = cur;
@@ -412,6 +431,7 @@ test("hand-offs criterion 5: mid hand-off the glyphs are neither chapter's own",
 // beat of the clock, and through the hand-off between them. A beat is the
 // clock's alone: the playhead no longer adds to it.
 test("arrival and lattice stay black and white through every beat", async ({ page }) => {
+  test.setTimeout(120000); // 78 pictures read back: over 30 s in the full check, beside the pop checks
   await open(page);
   const samples = await page.evaluate(() => {
     const api = window.__intrinsic!;
@@ -422,7 +442,7 @@ test("arrival and lattice stay black and white through every beat", async ({ pag
       api.seek(api.holdPosition(id));
       for (let beat = 0; beat < 18; beat++) {
         api.step(Math.round(spb * 60));
-        out.push({ id: `${id} (clock)`, beat, off: 0, chroma: api.measure()!.chroma });
+        out.push({ id: `${id} (clock)`, beat, off: 0, chroma: api.measure({ output: true })!.chroma });
       }
     }
     // Then through their hand-off, at twenty-one points, on and just after a beat of the clock.
@@ -431,7 +451,7 @@ test("arrival and lattice stay black and white through every beat", async ({ pag
         api.seekHandoff("arrival", k / 20);
         api.step(off);
         api.seekHandoff("arrival", k / 20);
-        out.push({ id: "arrival>lattice", beat: k, off, chroma: api.measure()!.chroma });
+        out.push({ id: "arrival>lattice", beat: k, off, chroma: api.measure({ output: true })!.chroma });
       }
     }
     return out;
@@ -447,10 +467,13 @@ test("arrival and lattice stay black and white through every beat", async ({ pag
 // 4 px at the screen's sides (0.6 x (0.002 + 0.007) x half the frame). So each
 // point of the 16x16 grid with colour (a channel gap over 0.1) has an edge
 // within 6 px: the 12 px square about it is not one flat field (its brightest and darkest
-// points over 0.25 apart; a flat field is 0). A tint across a field has none there. The square's
-// spread (over 0.1) stood for this until 2026-12-11, when turn's new seed (its place in the list
-// moved) put a coloured point among its smallest dots, which cover only part of a pixel and read
-// grey: spread 0.08, range 0.38, an edge all the same. The share of points with colour is not
+// points over 0.1 apart; a flat field is the grain's 0.016). A tint across a field has none there.
+// The square's spread (over 0.1) stood for this until 2026-12-11, when turn's new seed (its place
+// in the list moved) put a coloured point among its smallest dots, which cover only part of a
+// pixel and read grey: spread 0.08, range 0.38, an edge all the same. The range was held over 0.25
+// until turn moved again (the 26-chapter film): its faintest coloured point, among those dots, is
+// 0.234 and the next 0.264, while every flat square is 0.016; 0.1 sits between, and a tint put
+// across the fields on purpose still fails it. The share of points with colour is not
 // held: it is how many edges the picture has, and turn's dots have many (24%
 // of points, measured 2026-12-10, over the old limit of 20% set with the bodies).
 test("turn splits colour at edges on the beat", async ({ page }) => {
@@ -459,7 +482,7 @@ test("turn splits colour at edges on the beat", async ({ page }) => {
     const api = window.__intrinsic!;
     api.seek(api.holdPosition("turn"));
     for (let i = 0; i < 100 && !(api.state().beatPhase < 0.04); i++) api.step();
-    const m = api.measure()!;
+    const m = api.measure({ output: true })!;
     const canvas = document.querySelector("canvas")!;
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     const flat: { x: number; y: number; range: number }[] = [];
@@ -471,9 +494,9 @@ test("turn splits colour at edges on the beat", async ({ page }) => {
       // The grid's point in the canvas's CSS pixels from its top left (the grid runs from the bottom).
       const x = ((i % 16) + 0.5) / 16 * cw;
       const y = ch - (Math.floor(i / 16) + 0.5) / 16 * ch;
-      const near = api.measureRect({ x: x - 6, y: y - 6, width: 12, height: 12 })!;
+      const near = api.measureRect({ x: x - 6, y: y - 6, width: 12, height: 12 }, { output: true })!;
       const range = Math.max(...near.values) - Math.min(...near.values);
-      if (range <= 0.25) flat.push({ x: Math.round(x), y: Math.round(y), range });
+      if (range <= 0.1) flat.push({ x: Math.round(x), y: Math.round(y), range });
     }
     return { beatPhase: api.state().beatPhase, chroma: m.chroma, coloured, flat };
   });
@@ -654,7 +677,7 @@ test("criterion 2: one wheel gesture moves one chapter, and the rest is ignored"
   // The one wait in this file: the quiet window is wall-clock (performance.now()), so it cannot be stepped.
   await page.waitForTimeout(250);
   await wheel(page, 100);
-  expect((await state(page)).hold).toBe("floor");
+  expect((await state(page)).hold).toBe("shift");
   await settle(page);
   await page.waitForTimeout(250);
   await wheel(page, -100);
@@ -665,9 +688,9 @@ test("criterion 3: the keys and the swipe move", async ({ page }) => {
   await open(page);
   const expectations: [string, string][] = [
     ["ArrowDown", "lattice"],
-    ["PageDown", "floor"],
-    ["Space", "whirl"],
-    ["Shift+Space", "floor"],
+    ["PageDown", "shift"],
+    ["Space", "weave"],
+    ["Shift+Space", "shift"],
     ["ArrowUp", "lattice"],
     ["PageUp", "arrival"],
     ["End", "rest"],
@@ -767,16 +790,16 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   // The keyboard: Tab to the third button and press Enter.
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   await press(page, "Enter");
-  expect((await state(page)).hold).toBe("floor");
+  expect((await state(page)).hold).toBe("shift");
   expect(await current(), "the rail follows arrival, not the request").toEqual(["Intrinsic"]);
   await settle(page);
-  expect(await current()).toEqual(["Floor"]);
-  await expect(page.locator(".announce")).toHaveText(`Floor, chapter 3 of ${timeline.chapters.length}`);
+  expect(await current()).toEqual(["Shift"]);
+  await expect(page.locator(".announce")).toHaveText(`Shift, chapter 3 of ${timeline.chapters.length}`);
 
   // Space on a focused button presses it: it must not also move the film.
   await press(page, "Space");
   await settle(page);
-  expect((await state(page)).hold).toBe("floor");
+  expect((await state(page)).hold).toBe("shift");
 
   // A click.
   const turnAt = timeline.chapters.findIndex((c) => c.id === "turn");
@@ -926,7 +949,7 @@ test("scrolling freely, the wheel plays a hand-off part way, then the film settl
   expect((await state(page)).hold, "settles forward again: 0.7 is nearer lattice").toBe("lattice");
   await toggle.click();
   await wheel(page, 0.4 * SCRUB_WHEEL_PX);
-  expect((await state(page)).hold, "by chapters again, a wheel moves a whole chapter").toBe("floor");
+  expect((await state(page)).hold, "by chapters again, a wheel moves a whole chapter").toBe("shift");
 });
 
 test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page }) => {
@@ -939,6 +962,32 @@ test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page
   expect(s.travelling).toBe(true);
   await page.evaluate(() => window.__intrinsic!.step(120));
   expect((await state(page)).travelling).toBe(false);
+});
+
+// The window: arriving at a chapter by a move, its heading fills the screen and the picture is
+// seen only through the letters, so most of the screen is paper; two seconds on it has closed,
+// and the picture is the chapter's own hold. The share of inked points through the letters is
+// above nothing (the picture is there) and under half the plain hold's (the rest is paper).
+test("on arrival the picture is seen through the heading's letters, then the hold is whole", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    api.seek(api.holdPosition("floor"));
+    api.go(1);
+    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
+    api.step(1);
+    const inked = (values: readonly number[]) => values.filter((v) => v > 0.5).length / values.length;
+    const opened = { window: api.state().window, inked: inked(api.measure()!.values), plain: inked(api.measureScene("whirl")!.values) };
+    api.step(120);
+    const here = api.measure()!.values;
+    const own = api.measureScene("whirl")!.values;
+    return { opened, closed: { window: api.state().window, differ: here.filter((v, i) => Math.abs(v - own[i]!) > 0.5).length / here.length } };
+  });
+  expect(r.opened.window).toBe(1);
+  expect(r.opened.inked, `inked through the letters (the plain hold: ${r.opened.plain})`).toBeGreaterThan(0);
+  expect(r.opened.inked).toBeLessThan(r.opened.plain / 2);
+  expect(r.closed.window).toBe(0);
+  expect(r.closed.differ).toBeLessThan(0.01);
 });
 
 test("the rail's marker follows the playhead between the ticks", async ({ page }) => {

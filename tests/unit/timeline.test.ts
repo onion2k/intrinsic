@@ -85,13 +85,18 @@ describe("timeline", () => {
   });
 
   it("gives the site's chapters their aberration", () => {
-    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.1, 0.2, 0.15, 0.25, 0.25, 0.25, 0.25, 0.6, 0.6, 0.5, 0.5, 0.4, 0.6, 0.6, 0.8, 0.5, 0.5, 0.45, 0.4]);
+    expect(content.chapters.map((c) => c.aberration)).toEqual([
+      0, 0, 0.1, 0.15, 0.1, 0.2, 0.15, 0.2, 0.2, 0.25, 0.25, 0.25, 0.25, 0.6, 0.6, 0.5, 0.5, 0.4, 0.6, 0.6, 0.8, 0.5, 0.5, 0.45, 0.4, 0.4,
+    ]);
   });
 
-  it("draws the film's first chapters, and every one before the second act's colour, in black and white", () => {
+  it("draws the film's first two chapters in black and white, and gives the rest their tones", () => {
     const tones = content.chapters.map((c) => c.tone ?? "mono");
-    expect(tones.slice(0, 3)).toEqual(["mono", "mono", "mono"]);
-    expect(tones).toEqual(["mono", "mono", "mono", "ember", "mono", "mono", "mono", "mono", "mono", "mono", "violet", "mono", "mono", "sea", "mono", "acid", "mono", "rose", "mono", "dusk", "mono"]);
+    expect(tones.slice(0, 2)).toEqual(["mono", "mono"]);
+    expect(tones).toEqual([
+      "mono", "mono", "signal", "press", "mono", "ember", "mono", "cross", "spectrum", "mono", "mono", "mono", "mono",
+      "mono", "violet", "mono", "mono", "sea", "mono", "acid", "mono", "rose", "mono", "dusk", "mono", "mono",
+    ]);
   });
 
   it("refuses timelines that cannot be played, by name", () => {
@@ -123,12 +128,12 @@ describe("timeline", () => {
     }
   });
 
-  it("asks for exactly the site's twenty hand-offs, in order", () => {
+  it("asks for exactly the site's twenty-five hand-offs, in order", () => {
     const keys = content.chapters.slice(0, -1).map((c, i) => handoffKeyOf(c, content.chapters[i + 1]!));
     expect(keys).toEqual([
-      "rings>grid", "grid>floor", "floor>whirl", "whirl>dazzle", "dazzle>orbit", "orbit>shade", "shade>skin", "skin>slice", "slice>tunnel",
-      "tunnel>kaleido", "kaleido>drift", "drift>coil", "coil>lagoon", "lagoon>spiral", "spiral>vortex", "vortex>prism", "prism>bloom",
-      "bloom>echo", "echo>tide", "tide>rings",
+      "rings>grid", "grid>shift", "shift>weave", "weave>floor", "floor>whirl", "whirl>dazzle", "dazzle>crossing", "crossing>conveyor",
+      "conveyor>orbit", "orbit>shade", "shade>skin", "skin>slice", "slice>tunnel", "tunnel>kaleido", "kaleido>drift", "drift>coil",
+      "coil>lagoon", "lagoon>spiral", "spiral>vortex", "vortex>prism", "prism>bloom", "bloom>echo", "echo>tide", "tide>moire", "moire>rings",
     ]);
   });
 

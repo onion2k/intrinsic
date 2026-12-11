@@ -2,7 +2,7 @@
 // anywhere, step it a fixed number of frames, and read back the frame and
 // what was drawn. Nothing here is used by the page itself.
 
-import type { Measure, Rect } from "./gl/renderer";
+import type { Measure, MeasureOptions, Rect } from "./gl/renderer";
 import type { Frame } from "./timeline/timeline";
 
 export interface TestState {
@@ -25,6 +25,8 @@ export interface TestState {
   readonly aberration: number;
   /** Where the beat is, from the clock alone, which is what the picture pulses by. */
   readonly beatPhase: number;
+  /** The window, 0..1: the heading filling the screen on arrival, the picture seen through it. */
+  readonly window: number;
 }
 
 export interface TestApi {
@@ -55,7 +57,7 @@ export interface TestApi {
    * move under way goes on), so a hand-off can be measured beside the plain
    * scenes at every step of a real move.
    */
-  measureScene(id: string): Measure | null;
+  measureScene(id: string, options?: MeasureOptions): Measure | null;
   /**
    * Advances the director n fixed steps, then draws once and waits for the drawing, unless
    * draw is false: a test that reads only state need not pay for a picture at every step.
@@ -66,8 +68,11 @@ export interface TestApi {
   go(dir: -1 | 1): void;
   /** Asks the director for a chapter's hold, as the rail does. */
   goTo(id: string): void;
-  /** Draws the current frame and measures it at once, before it is swapped away. */
-  measure(): Measure | null;
+  /**
+   * Draws the current frame and measures it at once, before it is swapped away: the drawing's
+   * coverage, or with `{ output: true }` the screen as drawn, for a check about colour.
+   */
+  measure(options?: MeasureOptions): Measure | null;
   /** Where a chapter's hold is, in chapters (its index). */
   chapterStart(id: string): number;
   /** The position of a chapter's hold, where the film rests on it. */
@@ -81,7 +86,7 @@ export interface TestApi {
   /** A chapter's text block, in CSS pixels from the top left. */
   wordsRect(id: string): Rect;
   /** Draws the current frame, then measures inside a rectangle of CSS pixels. */
-  measureRect(rect: Rect): Measure | null;
+  measureRect(rect: Rect, options?: MeasureOptions): Measure | null;
   /** Lays the words out again from the page, as a resize does. */
   rebuildWords(): void;
   readonly chapters: readonly string[];

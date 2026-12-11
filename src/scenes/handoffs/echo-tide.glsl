@@ -9,7 +9,8 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_ECHO;
   Pose B = POSE_TIDE;
   Pose P = A;
-  P.wobble = mix(A.wobble, B.wobble, ramp(t, 0.0, 1.0));
+  P.wobble = mix(A.wobble, B.wobble, ramp(t, 0.0, 0.7));
+  P.inks = mix(A.inks, B.inks, ramp(t, 0.7, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0, P, s);
 }
