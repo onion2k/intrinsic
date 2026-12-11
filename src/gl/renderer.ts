@@ -4,12 +4,12 @@
 // renderer would meet the same Renderer interface, and main.ts would pick
 // between them.
 
-import type { Palette } from "../palette";
+import { toneOf, type Palette } from "../palette";
 import { sceneTime, type Frame } from "../timeline/timeline";
 import compose from "./shaders/compose.frag?raw";
 import { handoffSource, holdSource } from "./sources";
 import vertex from "./shaders/fullscreen.vert?raw";
-import { createWords, type Rect, type Words } from "./words";
+import { createWords, driftBetween, type Rect, type Words } from "./words";
 
 export type { Rect };
 
@@ -236,6 +236,8 @@ export function createWebGL2Renderer(
       gl.uniform1f(uniform(gl, p, "uSeedB"), f.nextSeed);
       gl.uniform1f(uniform(gl, p, "uT"), f.mix);
       bindWords(p, "uWordsB", 3, f.chapterIndex + 1);
+      const drift = driftBetween(words.rect(f.chapterIndex), words.rect(f.chapterIndex + 1), canvas.clientWidth || width, canvas.clientHeight || height);
+      gl.uniform2f(uniform(gl, p, "uDrift"), drift[0], drift[1]);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -280,8 +282,10 @@ export function createWebGL2Renderer(
       gl.uniform1f(uniform(gl, c, "uPulse"), input.motion * (1 - input.beatPhase) ** 4);
       gl.uniform1f(uniform(gl, c, "uTime"), input.motion > 0 ? input.clock : 0);
       gl.uniform1f(uniform(gl, c, "uGrain"), 0.035);
-      gl.uniform3fv(uniform(gl, c, "uPaper"), input.palette.paper);
-      gl.uniform3fv(uniform(gl, c, "uInk"), input.palette.ink);
+      const tone = toneOf(f, input.palette);
+      gl.uniform3fv(uniform(gl, c, "uPaper"), tone.paper);
+      gl.uniform3fv(uniform(gl, c, "uInk"), tone.ink);
+      gl.uniform3fv(uniform(gl, c, "uInk2"), tone.ink2);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     measure() {

@@ -50,6 +50,11 @@ describe("the figure's later abilities", () => {
     }
   });
   it("are the last fields of the pose, in the order they were learned", () => {
-    expect(poseFields.slice(-5)).toEqual(["spiral", "echo", "solid", "skin", "tilt"]);
+    expect(poseFields.slice(-9)).toEqual(["spiral", "echo", "solid", "skin", "tilt", "persp", "twirl", "wobble", "kaleido"]);
+  });
+  it("leave the four plane warps off in every chapter drawn before them", () => {
+    for (const id of ["rings", "grid", "orbit", "shade", "skin", "slice", "tunnel", "drift", "coil", "spiral", "prism", "echo"]) {
+      expect([poses[id]!.persp, poses[id]!.twirl, poses[id]!.wobble, poses[id]!.kaleido], id).toEqual([0, 0, 0, 0]);
+    }
   });
 });

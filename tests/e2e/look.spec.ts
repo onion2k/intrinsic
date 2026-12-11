@@ -113,9 +113,12 @@ test("sheet of the holds", async ({ page, context }, info) => {
     const cellW = canvas.width > canvas.height ? 400 : 200;
     const cellH = Math.round((cellW * canvas.height) / canvas.width);
     const label = 22;
+    // Seven to a row: a strip of every chapter grew too wide to capture at 21.
+    const across = 7;
+    const rows = Math.ceil(ids.length / across);
     const out = document.createElement("canvas");
-    out.width = cellW * ids.length;
-    out.height = cellH + label;
+    out.width = cellW * Math.min(ids.length, across);
+    out.height = (cellH + label) * rows;
     const ctx = out.getContext("2d")!;
     ctx.fillStyle = "#888";
     ctx.fillRect(0, 0, out.width, out.height);
@@ -125,9 +128,10 @@ test("sheet of the holds", async ({ page, context }, info) => {
       api.seek(api.holdPosition(id));
       api.step(16);
       api.measure();
-      ctx.drawImage(canvas, k * cellW, label, cellW, cellH);
+      const x = (k % across) * cellW, y = Math.floor(k / across) * (cellH + label);
+      ctx.drawImage(canvas, x, y + label, cellW, cellH);
       ctx.fillStyle = "#000";
-      ctx.fillText(id, k * cellW + 6, label / 2);
+      ctx.fillText(id, x + 6, y + label / 2);
     });
     return { url: out.toDataURL("image/png"), width: out.width, height: out.height };
   });

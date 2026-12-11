@@ -11,6 +11,8 @@ export interface TestState {
   readonly lost: boolean;
   readonly paused: boolean;
   readonly reducedMotion: boolean;
+  /** The wheel and swipes scrub the film (true), or move it a chapter at a time. */
+  readonly scrollFree: boolean;
   /** In chapters: a hold is a whole number, k + t is t through the hand-off out of chapter k. */
   readonly position: number;
   /** The id of the chapter whose hold the film rests on or travels to. */
@@ -72,6 +74,8 @@ export interface TestApi {
   holdPosition(id: string): number;
   /** Draws the words into the scenes (true) or leaves them out. */
   setWords(on: boolean): void;
+  /** Chooses free scrolling or chapters, as the toggle does. */
+  setScrollFree(on: boolean): void;
   /** Keeps the halo and bend but leaves the glyphs out. */
   setGlyphs(on: boolean): void;
   /** A chapter's text block, in CSS pixels from the top left. */

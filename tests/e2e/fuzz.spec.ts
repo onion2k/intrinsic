@@ -5,7 +5,8 @@ import { travelSteps } from "../../src/timeline/director";
 import { createRandom } from "../../src/timeline/random";
 import { frame, press, swipe, wheel } from "./input";
 
-// The fuzzer: seeds 1 to 5, 300 things a reader can do each, on the desk
+// The fuzzer: seeds 1 to 5, 300 things a reader can do each (the wheel, keys,
+// the rail, swipes, the scroll toggle, and time passing), on the desk
 // project only (the input is the same on a phone, and this is the slow one).
 // The chance is the seed's alone, so a failure names its seed and action and
 // plays again exactly: `npx playwright test fuzz.spec.ts -g "seed 3"`.
@@ -30,6 +31,7 @@ export async function checkInvariants(page: Page, errors: readonly string[]): Pr
       ids: api.chapters,
       last: api.holdPosition(api.chapters.at(-1)!),
       at: api.chapters.includes(s.hold) ? api.holdPosition(s.hold) : NaN,
+      pressed: document.querySelector(".scroll-toggle")?.getAttribute("aria-pressed") ?? null,
     };
   });
   const { s } = read;
@@ -40,6 +42,8 @@ export async function checkInvariants(page: Page, errors: readonly string[]): Pr
     if (s.position !== read.at) out.push(`resting at ${s.position}, not the hold ${s.hold} at ${read.at}`);
     if (read.hash !== formatAddress(s.hold)) out.push(`hash "${read.hash}" does not name the hold ${s.hold}`);
   }
+  // The toggle says how the wheel and swipes move the film.
+  if (read.pressed !== String(s.scrollFree)) out.push(`the scroll toggle reads ${read.pressed}, but free scrolling is ${s.scrollFree}`);
   if (s.renderer !== "webgl2") out.push(`renderer is ${s.renderer}`);
   if (s.lost) out.push("the renderer is lost");
   for (const e of errors) out.push(`page error: ${e}`);
@@ -95,6 +99,12 @@ for (const seed of SEEDS) {
         action = `swipe ${up ? "up" : "down"} ${length}`;
         await swipe(page, up ? 600 : 100, up ? 600 - length : 100 + length);
         counts.swipe = (counts.swipe ?? 0) + 1;
+      } else if (roll < 0.8) {
+        // Free scrolling, or back to chapters: the wheel and swipes then scrub as far as they go.
+        action = "scroll toggle";
+        await page.locator(".scroll-toggle").click();
+        await frame(page);
+        counts.toggle = (counts.toggle ?? 0) + 1;
       } else {
         const n = int(1, MOST_STEPS);
         action = `step ${n}`;
@@ -105,6 +115,6 @@ for (const seed of SEEDS) {
       expect(broken, `seed ${seed}, action ${index} (${action})`).toEqual([]);
     }
     // A fuzzer stuck in a corner passes in silence: every kind of action ran.
-    for (const kind of ["wheel", "key", "rail", "swipe", "step"]) expect(counts[kind], `${kind} actions in seed ${seed}`).toBeGreaterThan(0);
+    for (const kind of ["wheel", "key", "rail", "swipe", "toggle", "step"]) expect(counts[kind], `${kind} actions in seed ${seed}`).toBeGreaterThan(0);
   });
 }

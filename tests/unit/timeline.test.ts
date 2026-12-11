@@ -85,7 +85,13 @@ describe("timeline", () => {
   });
 
   it("gives the site's chapters their aberration", () => {
-    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.25, 0.25, 0.25, 0.25, 0.6, 0.5, 0.5, 0.6, 0.8, 0.5, 0.4]);
+    expect(content.chapters.map((c) => c.aberration)).toEqual([0, 0, 0.1, 0.2, 0.15, 0.25, 0.25, 0.25, 0.25, 0.6, 0.6, 0.5, 0.5, 0.4, 0.6, 0.6, 0.8, 0.5, 0.5, 0.45, 0.4]);
+  });
+
+  it("draws the film's first chapters, and every one before the second act's colour, in black and white", () => {
+    const tones = content.chapters.map((c) => c.tone ?? "mono");
+    expect(tones.slice(0, 3)).toEqual(["mono", "mono", "mono"]);
+    expect(tones).toEqual(["mono", "mono", "mono", "ember", "mono", "mono", "mono", "mono", "mono", "mono", "violet", "mono", "mono", "sea", "mono", "acid", "mono", "rose", "mono", "dusk", "mono"]);
   });
 
   it("refuses timelines that cannot be played, by name", () => {
@@ -117,9 +123,13 @@ describe("timeline", () => {
     }
   });
 
-  it("asks for exactly the site's twelve hand-offs, in order", () => {
+  it("asks for exactly the site's twenty hand-offs, in order", () => {
     const keys = content.chapters.slice(0, -1).map((c, i) => handoffKeyOf(c, content.chapters[i + 1]!));
-    expect(keys).toEqual(["rings>grid", "grid>orbit", "orbit>shade", "shade>skin", "skin>slice", "slice>tunnel", "tunnel>drift", "drift>coil", "coil>spiral", "spiral>prism", "prism>echo", "echo>rings"]);
+    expect(keys).toEqual([
+      "rings>grid", "grid>floor", "floor>whirl", "whirl>dazzle", "dazzle>orbit", "orbit>shade", "shade>skin", "skin>slice", "slice>tunnel",
+      "tunnel>kaleido", "kaleido>drift", "drift>coil", "coil>lagoon", "lagoon>spiral", "spiral>vortex", "vortex>prism", "prism>bloom",
+      "bloom>echo", "echo>tide", "tide>rings",
+    ]);
   });
 
   it("makes a frame at a hand-off's t, with both chapters, whatever t is", () => {

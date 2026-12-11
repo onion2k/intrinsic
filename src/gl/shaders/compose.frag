@@ -1,8 +1,9 @@
 #version 300 es
 // Turns the scene's ink (one picture, a chapter at rest or a hand-off drawn
 // in one pass) into paper and ink, and finishes the frame: the red, green
-// and blue pulled apart radially, and a little grain. That split is the
-// only colour there is.
+// and blue pulled apart radially, and a little grain. A chapter's tone gives
+// paper and ink colours of their own (the ink changing from centre to edge);
+// the plain chapters are black and white, and their only colour is the split.
 precision highp float;
 
 uniform sampler2D uScene;
@@ -15,6 +16,7 @@ uniform float uTime;
 uniform float uGrain;
 uniform vec3 uPaper;
 uniform vec3 uInk;
+uniform vec3 uInk2; // the ink towards the screen's edge
 
 out vec4 outColor;
 
@@ -22,9 +24,16 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed * 91.7) * 43758.5453);
 }
 
-// Ink between paper and ink: no colour in it.
+// The ink at a point: the tone's centre ink giving way to its edge ink, by the distance from the
+// middle of the screen in units of its short side.
+vec3 inkAt(vec2 uv) {
+  vec2 d = (uv - 0.5) * uResolution / min(uResolution.x, uResolution.y);
+  return mix(uInk, uInk2, smoothstep(0.1, 0.9, length(d)));
+}
+
+// Ink between paper and ink: no colour in it beyond the tone's own.
 vec3 mono(vec2 uv) {
-  return mix(uPaper, uInk, texture(uScene, uv).r);
+  return mix(uPaper, inkAt(uv), texture(uScene, uv).r);
 }
 
 // How far the channels part at the screen's edge, as a fraction of the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDirector, JUMP_LEG_SECONDS, STEP, travelSteps } from "../../src/timeline/director";
+import { createDirector, JUMP_LEG_SECONDS, SETTLE_QUIET_SECONDS, STEP, travelSteps } from "../../src/timeline/director";
 import { holds, sample, type Timeline } from "../../src/timeline/timeline";
 
 // 120 bpm, four beats a hand-off: two seconds, 120 steps. Position is in
@@ -298,5 +298,97 @@ describe("a move is the hand-off", () => {
       if (pairs.at(-1) !== key) pairs.push(key);
     }
     expect(pairs.filter((k) => k !== "b")).toEqual(["c", "b>c", "a>b", "a"]);
+  });
+});
+
+// Free scrolling: the reader's wheel and swipes move the playhead as far as
+// they go, a hand-off played part way, and once the input is quiet the film
+// settles, eased, on the nearest hold, so the words are read at rest.
+describe("scrubbing", () => {
+  const quiet = Math.ceil(SETTLE_QUIET_SECONDS / STEP);
+  it("moves the position at once by the chapters asked, and counts as travelling until it settles", () => {
+    const d = make();
+    d.scrub(0.3);
+    expect(d.position).toBeCloseTo(h[0]! + 0.3, 9);
+    expect(d.travelling).toBe(true);
+    expect(d.hold).toBe(0);
+    d.scrub(0.3);
+    expect(d.position).toBeCloseTo(h[0]! + 0.6, 9);
+    expect(d.hold).toBe(1);
+  });
+  it("waits for quiet, then settles on the nearest hold, eased, and lands exactly", () => {
+    const d = make();
+    d.scrub(0.7);
+    run(d, quiet - 1);
+    expect(d.position).toBeCloseTo(h[0]! + 0.7, 9);
+    run(d, 1);
+    const path: number[] = [];
+    for (let i = 0; i < 400 && d.travelling; i++) {
+      d.step();
+      path.push(d.position);
+    }
+    expect(d.travelling).toBe(false);
+    expect(d.position).toBe(h[1]);
+    expect(d.hold).toBe(1);
+    for (let i = 1; i < path.length; i++) expect(path[i]!).toBeGreaterThanOrEqual(path[i - 1]! - 1e-12);
+    // A settle is short: under a second for the 0.3 of a chapter it had left to go.
+    expect(path.length * STEP).toBeLessThan(1);
+  });
+  it("settles backwards to the hold behind when that is nearer", () => {
+    const d = make();
+    d.scrub(1.2);
+    run(d, quiet + 400);
+    expect(d.position).toBe(h[1]);
+  });
+  it("keeps waiting while the scrubbing goes on", () => {
+    const d = make();
+    for (let i = 0; i < 3; i++) {
+      d.scrub(0.1);
+      run(d, quiet - 2);
+    }
+    expect(d.position).toBeCloseTo(h[0]! + 0.3, 9);
+    expect(d.travelling).toBe(true);
+  });
+  it("stops a move where it is, and scrubs on from there", () => {
+    const d = make();
+    d.go(1);
+    run(d, ONE / 2);
+    const mid = d.position;
+    d.scrub(-0.1);
+    expect(d.position).toBeCloseTo(mid - 0.1, 9);
+    run(d, 2);
+    expect(d.position).toBeCloseTo(mid - 0.1, 9);
+  });
+  it("stops at the ends of the film", () => {
+    const d = make();
+    d.scrub(-0.5);
+    expect(d.position).toBe(h[0]);
+    d.scrub(50);
+    expect(d.position).toBe(h.at(-1));
+    expect(d.hold).toBe(h.length - 1);
+  });
+  it("lets a key or the rail move on from part way, to the neighbour of the nearest hold", () => {
+    const d = make();
+    d.scrub(0.4);
+    d.go(1);
+    expect(d.hold).toBe(1);
+    run(d, 400);
+    expect(d.position).toBe(h[1]);
+  });
+  it("starts the move clock at the first scrub from rest, not at each", () => {
+    const d = make();
+    run(d, 30);
+    d.scrub(0.1);
+    const begun = d.moveClock;
+    expect(begun).toBeCloseTo(30 * STEP, 9);
+    run(d, 5);
+    d.scrub(0.1);
+    expect(d.moveClock).toBe(begun);
+  });
+  it("does nothing under reduced motion: moves there are a chapter at a time", () => {
+    const d = make(true);
+    d.scrub(0.6);
+    expect(d.position).toBe(h[0]);
+    expect(d.travelling).toBe(false);
   });
 });

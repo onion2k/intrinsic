@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { timeline } from "../../src/content/timeline";
 import { travelSteps } from "../../src/timeline/director";
+import { SCRUB_WHEEL_PX } from "../../src/timeline/gesture";
+import { driftBetween } from "../../src/gl/words";
 import { frame, press, swipe, wheel } from "./input";
 
 // Steps to move one chapter, and to land the longest move there is (Home or
@@ -38,11 +40,11 @@ const state = (page: Page) => page.evaluate(() => window.__intrinsic!.state());
 // the wheel's 200 ms quiet window that criterion 2 times on the wall clock.
 const settle = (page: Page) => page.evaluate((n) => window.__intrinsic!.step(n, false), LONGEST_MOVE + 2);
 
-const open = async (page: Page) => {
+const open = async (page: Page, url = "/?test") => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?test");
+  await page.goto(url);
   await page.waitForFunction(() => window.__intrinsic !== undefined);
   return errors;
 };
@@ -222,7 +224,7 @@ test("hand-offs criterion 1: each begins and ends on its chapters' own pictures"
 // smallest of the second.
 export const M1 = 0.28;
 test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the scenes' own motion", async ({ page }) => {
-  test.setTimeout(1800000); // 9 moves' steps, each drawn three times and read back on SwiftShader
+  test.setTimeout(1800000); // 20 moves' steps, each drawn three times and read back on SwiftShader
   await open(page);
   const r = await page.evaluate((moves) => {
     const api = window.__intrinsic!;
@@ -283,23 +285,43 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
 // 0.176, 0.477. orbit>turn is gone with it. In the same runs the rest, moved to later clocks:
 // turn>drift 0.191, 0.305; drift>coil 0.016, 0.051; coil>spiral 0.004, 0.359; spiral>prism
 // 0.270, 0.441; prism>echo 0.000, 0.383; echo>rest 0.109, 0.430: each still between.
+// The overnight film, 2026-12-11, desk, twenty-one chapters, at the test's clocks, polished then
+// cut at t = 0.5 in all twenty, each M midway: arrival>lattice 0.043, 0.496; lattice>floor 0.223,
+// 0.496; floor>whirl 0.215, 0.371; whirl>dazzle 0.152, 0.320; dazzle>orbit 0.004, 0.438;
+// orbit>shade 0.039, 0.395; shade>skin 0.016, 0.102; skin>slice 0.070, 0.508; slice>turn 0.145,
+// 0.457; turn>kaleido 0.043, 0.336; kaleido>drift 0.254, 0.395; drift>coil 0.020, 0.516;
+// coil>lagoon 0.004, 0.309; lagoon>spiral 0.004, 0.371; spiral>vortex 0.004, 0.309; vortex>prism
+// 0.191, 0.371; prism>bloom 0.039, 0.422; bloom>echo 0.078, 0.395; echo>tide 0.004, 0.262;
+// tide>rest 0.082, 0.465.
+// First measured, floor>whirl, whirl>dazzle and vortex>prism read as much as their cuts: no seam,
+// but the whole plane winding or unwinding fast enough to flip a third of the points each frame.
+// floor's and whirl's moves became 14 beats and vortex's 16, and whirl>dazzle and vortex>prism
+// were re-sliced, before these figures.
 export const M: Record<string, number> = {
-  "arrival>lattice": 0.25,
-  "lattice>orbit": 0.27,
-  "orbit>shade": 0.08,
-  "shade>skin": 0.09,
-  "skin>slice": 0.25,
-  "slice>turn": 0.32,
-  "turn>drift": 0.205,
-  "drift>coil": 0.033,
-  "coil>spiral": 0.18,
-  "spiral>prism": 0.34,
-  "prism>echo": 0.17,
-  "echo>rest": 0.28,
+  "arrival>lattice": 0.27,
+  "lattice>floor": 0.359,
+  "floor>whirl": 0.293,
+  "whirl>dazzle": 0.236,
+  "dazzle>orbit": 0.221,
+  "orbit>shade": 0.217,
+  "shade>skin": 0.059,
+  "skin>slice": 0.289,
+  "slice>turn": 0.301,
+  "turn>kaleido": 0.189,
+  "kaleido>drift": 0.324,
+  "drift>coil": 0.268,
+  "coil>lagoon": 0.156,
+  "lagoon>spiral": 0.188,
+  "spiral>vortex": 0.156,
+  "vortex>prism": 0.281,
+  "prism>bloom": 0.23,
+  "bloom>echo": 0.236,
+  "echo>tide": 0.133,
+  "tide>rest": 0.273,
 };
 test("hand-offs criterion 2: through a real move, no hand-off pops beyond the scenes' own motion", async ({ page }, info) => {
   test.skip(info.project.name !== "desk", "calibrated on desk; phone is held by M1");
-  test.setTimeout(1800000); // 9 moves, each step drawn three times and read back on SwiftShader
+  test.setTimeout(1800000); // 20 moves (11 min on desk), each step drawn three times and read back on SwiftShader
   await open(page);
   const moves = timeline.chapters.slice(0, -1).map((_, i) => travelSteps(timeline, i, i + 1));
   const r = await page.evaluate(() => {
@@ -331,41 +353,55 @@ test("hand-offs criterion 2: through a real move, no hand-off pops beyond the sc
   }
 });
 
-// Hand-offs, criterion 5: the letters melt. Halfway through, the glyphs the
-// hand-off draws (what turning them off changes inside the words' region,
-// the two chapters' blocks together) differ from chapter A's glyphs and from
-// chapter B's, each drawn alone at the same position and clock. The
-// glyphs are some 1% to 12% of the points of a text block, so 1% of the points
-// (3 of 256) must differ from each, as at criterion 9 of the holds.
+// Hand-offs, criterion 5: the letters melt. Halfway through, the glyphs the hand-off draws (what
+// turning them off changes where the words are) differ from chapter A's glyphs and from chapter
+// B's, each drawn alone at the same position and clock. The words are measured where they are
+// half way: each block carried half its drift (A's forward, B's back, driftBetween), each on its
+// own 16x16 grid. The glyphs are some 1% to 12% of the points of a text block, so 1% of the
+// points (6 of 512) must differ from each, as at criterion 9 of the holds. Before the words
+// moved this was one box round both blocks; with the blocks in different corners that box was
+// most of the screen, and its points barely touched a letter (2026-12-11).
 test("hand-offs criterion 5: mid hand-off the glyphs are neither chapter's own", async ({ page }) => {
+  test.setTimeout(120000); // 20 pairs, two blocks each, three pictures each: 26 s alone, over 30 s in the full check
   await open(page);
-  const r = await page.evaluate(() => {
+  const layout = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const stage = document.querySelector<HTMLCanvasElement>("#stage")!;
+    return { w: stage.clientWidth, h: stage.clientHeight, rects: api.chapters.map((id) => api.wordsRect(id)) };
+  });
+  const pairs = layout.rects.slice(0, -1).map((ra, i) => {
+    const rb = layout.rects[i + 1]!;
+    const [dx, dy] = driftBetween(ra, rb, layout.w, layout.h);
+    // Half the drift, in CSS pixels down the screen (the drift is in the picture's units, y up).
+    const sx = 0.5 * dx * layout.w, sy = -0.5 * dy * layout.h;
+    return [{ ...ra, x: ra.x + sx, y: ra.y + sy }, { ...rb, x: rb.x - sx, y: rb.y - sy }];
+  });
+  const r = await page.evaluate((pairs) => {
     const api = window.__intrinsic!;
     api.step(5);
-    const glyphsAt = (draw: () => void, rect: { x: number; y: number; width: number; height: number }) => {
+    type R = { x: number; y: number; width: number; height: number };
+    const glyphsAt = (draw: () => void, rects: R[]) => {
       draw();
-      const on = api.measureRect(rect)!.values;
+      const on = rects.flatMap((rect) => api.measureRect(rect)!.values);
       api.setGlyphs(false);
-      const off = api.measureRect(rect)!.values;
+      const off = rects.flatMap((rect) => api.measureRect(rect)!.values);
       api.setGlyphs(true);
       return on.map((v, i) => Math.abs(v - off[i]!) > 0.5);
     };
     const out: { pair: string; fromA: number; fromB: number }[] = [];
     for (let i = 0; i + 1 < api.chapters.length; i++) {
       const from = api.chapters[i]!, to = api.chapters[i + 1]!;
-      const ra = api.wordsRect(from), rb = api.wordsRect(to);
-      const x = Math.min(ra.x, rb.x), y = Math.min(ra.y, rb.y);
-      const rect = { x, y, width: Math.max(ra.x + ra.width, rb.x + rb.width) - x, height: Math.max(ra.y + ra.height, rb.y + rb.height) - y };
+      const rects = pairs[i]!;
       api.seekHandoff(from, 0.5);
       const position = api.state().position;
-      const mid = glyphsAt(() => api.seekHandoff(from, 0.5), rect);
-      const a = glyphsAt(() => api.seekScene(from, position), rect);
-      const b = glyphsAt(() => api.seekScene(to, position), rect);
+      const mid = glyphsAt(() => api.seekHandoff(from, 0.5), rects);
+      const a = glyphsAt(() => api.seekScene(from, position), rects);
+      const b = glyphsAt(() => api.seekScene(to, position), rects);
       const diff = (p: boolean[], q: boolean[]) => p.filter((v, k) => v !== q[k]).length / p.length;
       out.push({ pair: `${from}>${to}`, fromA: diff(mid, a), fromB: diff(mid, b) });
     }
     return out;
-  });
+  }, pairs);
   for (const p of r) {
     expect(p.fromA, `${p.pair}: glyphs differing from the first chapter's (all: ${JSON.stringify(r)})`).toBeGreaterThan(0.01);
     expect(p.fromB, `${p.pair}: glyphs differing from the second chapter's (all: ${JSON.stringify(r)})`).toBeGreaterThan(0.01);
@@ -410,8 +446,11 @@ test("arrival and lattice stay black and white through every beat", async ({ pag
 // it shows only within the split's reach of an edge: on the beat at turn about
 // 4 px at the screen's sides (0.6 x (0.002 + 0.007) x half the frame). So each
 // point of the 16x16 grid with colour (a channel gap over 0.1) has an edge
-// within 6 px: the brightness 12 px square about it spreads (by over 0.1). A
-// tint across a field has none there. The share of points with colour is not
+// within 6 px: the 12 px square about it is not one flat field (its brightest and darkest
+// points over 0.25 apart; a flat field is 0). A tint across a field has none there. The square's
+// spread (over 0.1) stood for this until 2026-12-11, when turn's new seed (its place in the list
+// moved) put a coloured point among its smallest dots, which cover only part of a pixel and read
+// grey: spread 0.08, range 0.38, an edge all the same. The share of points with colour is not
 // held: it is how many edges the picture has, and turn's dots have many (24%
 // of points, measured 2026-12-10, over the old limit of 20% set with the bodies).
 test("turn splits colour at edges on the beat", async ({ page }) => {
@@ -423,7 +462,7 @@ test("turn splits colour at edges on the beat", async ({ page }) => {
     const m = api.measure()!;
     const canvas = document.querySelector("canvas")!;
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
-    const flat: { x: number; y: number; spread: number }[] = [];
+    const flat: { x: number; y: number; range: number }[] = [];
     let coloured = 0;
     for (let i = 0; i < m.values.length; i++) {
       const c = m.rgb.slice(3 * i, 3 * i + 3);
@@ -433,7 +472,8 @@ test("turn splits colour at edges on the beat", async ({ page }) => {
       const x = ((i % 16) + 0.5) / 16 * cw;
       const y = ch - (Math.floor(i / 16) + 0.5) / 16 * ch;
       const near = api.measureRect({ x: x - 6, y: y - 6, width: 12, height: 12 })!;
-      if (near.spread <= 0.1) flat.push({ x: Math.round(x), y: Math.round(y), spread: near.spread });
+      const range = Math.max(...near.values) - Math.min(...near.values);
+      if (range <= 0.25) flat.push({ x: Math.round(x), y: Math.round(y), range });
     }
     return { beatPhase: api.state().beatPhase, chroma: m.chroma, coloured, flat };
   });
@@ -489,7 +529,7 @@ test("at every hold the words are drawn, and the block is mostly paper", async (
 // The words are laid out inside the stage, never under the rail: at 320px
 // the rail once covered the end of each line.
 // The words are drawn inside the picture, on a paper halo, and nothing else: the figure runs
-// straight under them. Below the block (beside it on a phone is off the screen), past the
+// straight under them. Below the block, or above it where it sits low (beside it on a phone is off the screen), past the
 // halo's reach (its padding and blur are three em, under 64 px at both widths), the picture
 // with the words is the
 // picture without them, point for point, in every chapter. A push round the words bent the
@@ -499,9 +539,12 @@ test("the figure is not bent round the words", async ({ page }) => {
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
     const shortSide = Math.min(innerWidth, innerHeight);
+    const stageHeight = document.querySelector<HTMLCanvasElement>("#stage")!.clientHeight;
     return api.chapters.map((id) => {
       const w = api.wordsRect(id);
-      const beside = { x: w.x, y: w.y + w.height + 64, width: w.width, height: 0.1 * shortSide };
+      const band = 0.1 * shortSide;
+      const below = w.y + w.height + 64;
+      const beside = { x: w.x, y: below + band <= stageHeight ? below : w.y - 64 - band, width: w.width, height: band };
       api.seek(api.holdPosition(id));
       const on = api.measureRect(beside)!.values;
       api.setWords(false);
@@ -511,6 +554,34 @@ test("the figure is not bent round the words", async ({ page }) => {
     });
   });
   for (const c of r) expect(c.differ, `${c.id}: points below the words that the words change (all: ${JSON.stringify(r)})`).toBe(0);
+});
+
+// Each chapter's words sit in the place its section names, so the words move from chapter to
+// chapter: at a desk's width, left and right in their halves and top, middle and bottom in their
+// thirds; on a phone, top, middle and bottom alone (one column). Neighbours are in different places.
+test("every chapter's words sit in their own place", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const stage = document.querySelector<HTMLCanvasElement>("#stage")!;
+    return {
+      w: stage.clientWidth,
+      h: stage.clientHeight,
+      blocks: api.chapters.map((id) => ({
+        id,
+        place: document.querySelector<HTMLElement>(`[data-chapter="${id}"]`)!.dataset.place ?? "",
+        rect: api.wordsRect(id),
+      })),
+    };
+  });
+  const wide = r.w >= 700;
+  r.blocks.forEach(({ id, place, rect }, i) => {
+    const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
+    const third = place.startsWith("top") ? 0 : place.startsWith("middle") ? 1 : 2;
+    expect(Math.floor((3 * cy) / r.h), `${id} (${place}): its third, top to bottom`).toBe(third);
+    if (wide) expect(cx > r.w / 2, `${id} (${place}): its half`).toBe(place.endsWith("right"));
+    if (i > 0) expect(place, `${id}: a place of its own, not its neighbour's`).not.toBe(r.blocks[i - 1]!.place);
+  });
 });
 
 test("every chapter's words sit clear of the rail", async ({ page }) => {
@@ -583,7 +654,7 @@ test("criterion 2: one wheel gesture moves one chapter, and the rest is ignored"
   // The one wait in this file: the quiet window is wall-clock (performance.now()), so it cannot be stepped.
   await page.waitForTimeout(250);
   await wheel(page, 100);
-  expect((await state(page)).hold).toBe("orbit");
+  expect((await state(page)).hold).toBe("floor");
   await settle(page);
   await page.waitForTimeout(250);
   await wheel(page, -100);
@@ -594,9 +665,9 @@ test("criterion 3: the keys and the swipe move", async ({ page }) => {
   await open(page);
   const expectations: [string, string][] = [
     ["ArrowDown", "lattice"],
-    ["PageDown", "orbit"],
-    ["Space", "shade"],
-    ["Shift+Space", "orbit"],
+    ["PageDown", "floor"],
+    ["Space", "whirl"],
+    ["Shift+Space", "floor"],
     ["ArrowUp", "lattice"],
     ["PageUp", "arrival"],
     ["End", "rest"],
@@ -696,16 +767,16 @@ test("criterion 5: the rail reaches every chapter, and the live region names it"
   // The keyboard: Tab to the third button and press Enter.
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   await press(page, "Enter");
-  expect((await state(page)).hold).toBe("orbit");
+  expect((await state(page)).hold).toBe("floor");
   expect(await current(), "the rail follows arrival, not the request").toEqual(["Intrinsic"]);
   await settle(page);
-  expect(await current()).toEqual(["Orbit"]);
-  await expect(page.locator(".announce")).toHaveText(`Orbit, chapter 3 of ${timeline.chapters.length}`);
+  expect(await current()).toEqual(["Floor"]);
+  await expect(page.locator(".announce")).toHaveText(`Floor, chapter 3 of ${timeline.chapters.length}`);
 
   // Space on a focused button presses it: it must not also move the film.
   await press(page, "Space");
   await settle(page);
-  expect((await state(page)).hold).toBe("orbit");
+  expect((await state(page)).hold).toBe("floor");
 
   // A click.
   const turnAt = timeline.chapters.findIndex((c) => c.id === "turn");
@@ -823,4 +894,68 @@ test.describe("without script", () => {
     await page.mouse.wheel(0, 300);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   });
+});
+
+// Free scrolling (the toggle at the rail's foot, or `?scroll=free`): the wheel
+// scrubs the playhead, a chapter for SCRUB_WHEEL_PX of it, a hand-off played as
+// far as the reader scrolls, and once the wheel is quiet the film settles on the
+// nearest chapter, where the hash follows. The toggle is clicked as a reader does.
+test("scrolling freely, the wheel plays a hand-off part way, then the film settles on the nearest chapter", async ({ page }) => {
+  await open(page);
+  const toggle = page.locator(".scroll-toggle");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  expect((await state(page)).scrollFree).toBe(true);
+  await wheel(page, 0.4 * SCRUB_WHEEL_PX);
+  let s = await state(page);
+  expect(s.position, "0.4 of a chapter on").toBeCloseTo(0.4, 2);
+  expect(s).toMatchObject({ travelling: true, chapter: "arrival", next: "lattice" });
+  await wheel(page, 0.3 * SCRUB_WHEEL_PX);
+  s = await state(page);
+  expect(s.position, "scrolling on plays on").toBeCloseTo(0.7, 2);
+  expect(s.mix, "the hand-off part way").toBeGreaterThan(0.6);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  s = await state(page);
+  expect(s).toMatchObject({ travelling: false, hold: "lattice", position: 1 });
+  expect(new URL(page.url()).hash).toBe("#lattice");
+  await wheel(page, -0.3 * SCRUB_WHEEL_PX);
+  s = await state(page);
+  expect(s.position, "and back").toBeCloseTo(0.7, 2);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).hold, "settles forward again: 0.7 is nearer lattice").toBe("lattice");
+  await toggle.click();
+  await wheel(page, 0.4 * SCRUB_WHEEL_PX);
+  expect((await state(page)).hold, "by chapters again, a wheel moves a whole chapter").toBe("floor");
+});
+
+test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page }) => {
+  await open(page, "/?test&scroll=free");
+  expect((await state(page)).scrollFree).toBe(true);
+  const h = await page.evaluate(() => innerHeight);
+  await swipe(page, 0.8 * h, 0.3 * h);
+  const s = await state(page);
+  expect(s.position, "half a screen up is half a chapter on").toBeCloseTo(0.5, 2);
+  expect(s.travelling).toBe(true);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).travelling).toBe(false);
+});
+
+test("the rail's marker follows the playhead between the ticks", async ({ page }) => {
+  await open(page);
+  const markerAt = () =>
+    page.evaluate(() => {
+      const m = document.querySelector<HTMLElement>(".rail-marker")!.getBoundingClientRect();
+      const ticks = Array.from(document.querySelectorAll<HTMLElement>(".rail button")).map((b) => {
+        const r = b.getBoundingClientRect();
+        return r.top + r.height / 2;
+      });
+      return { y: m.top + m.height / 2, ticks };
+    });
+  let m = await markerAt();
+  expect(Math.abs(m.y - m.ticks[0]!)).toBeLessThan(2);
+  await page.evaluate(() => window.__intrinsic!.seek(1.5));
+  await frame(page);
+  m = await markerAt();
+  expect(Math.abs(m.y - (m.ticks[1]! + m.ticks[2]!) / 2), "half way between the second tick and the third").toBeLessThan(2);
 });

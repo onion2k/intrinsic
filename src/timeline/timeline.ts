@@ -22,6 +22,8 @@ export interface Chapter {
   readonly local: number;
   /** How far the red, green and blue pull apart: 0 is none, 1 is the most. */
   readonly aberration: number;
+  /** The colour tone it is drawn in, named in tokens.css (--tone-<name>-*); plain paper and ink when absent. */
+  readonly tone?: string;
 }
 
 export interface Timeline {

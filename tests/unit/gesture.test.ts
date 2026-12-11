@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SCRUB_WHEEL_PX, swipeScrub, wheelScrub } from "../../src/timeline/gesture";
 import {
   createGestureGate,
   keyIntent,
@@ -107,5 +108,18 @@ describe("keyIntent", () => {
     expect(keyIntent("a", false)).toBeNull();
     expect(keyIntent("Enter", false)).toBeNull();
     expect(keyIntent("", false)).toBeNull();
+  });
+});
+
+describe("free scrolling", () => {
+  it("turns the wheel into chapters, SCRUB_WHEEL_PX to one, either way", () => {
+    expect(wheelScrub(SCRUB_WHEEL_PX)).toBe(1);
+    expect(wheelScrub(-SCRUB_WHEEL_PX / 2)).toBe(-0.5);
+    expect(wheelScrub(0)).toBe(0);
+  });
+  it("turns a swipe up the screen into chapters forward, a screen's height to one", () => {
+    expect(swipeScrub(800, 400, 800)).toBe(0.5);
+    expect(swipeScrub(100, 300, 800)).toBe(-0.25);
+    expect(Number.isFinite(swipeScrub(10, 0, 0)), "a screen of no height moves a finite amount").toBe(true);
   });
 });

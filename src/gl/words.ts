@@ -4,7 +4,9 @@
 // and the computed font of each heading and paragraph, lays them out with
 // Canvas2D at the canvas's pixel size, and uploads the result. Red holds
 // the glyphs, green a blurred halo over the padded text block, on black.
-// It is drawn on resize and when fonts load, never per frame.
+// It is drawn on resize and when fonts load, never per frame. Each chapter's
+// block sits in its own place on the screen (the section's data-place), and a hand-off carries the words part way from one
+// place towards the next (driftBetween) as they melt.
 
 export interface Rect {
   readonly x: number;
@@ -42,6 +44,50 @@ interface Layout {
 
 const TEXT_SELECTOR = "h1, h2, p";
 
+/** Where a chapter's words may sit. A phone has one column: left and right are the same place. */
+export const PLACES = ["top-left", "top-right", "middle-left", "bottom-left", "bottom-right"] as const;
+export type Place = (typeof PLACES)[number];
+
+/** A section's place, from its data-place; anything unknown is refused by name rather than guessed. */
+export function placeOf(value: string | undefined): Place {
+  if (value === undefined || value === "") return "top-left";
+  if ((PLACES as readonly string[]).includes(value)) return value as Place;
+  throw new Error(`Unknown words place "${value}"`);
+}
+
+/**
+ * The top left of a block of this size in its place, in CSS pixels of a stage this size. The
+ * margins are a share of the stage, so every place is clear of its edges (the rail is outside
+ * the stage); a block too tall for its place is held inside the stage from the top.
+ */
+export function placeBlock(place: Place, width: number, height: number, stageWidth: number, stageHeight: number): { x: number; y: number } {
+  const wide = stageWidth >= WIDE;
+  const marginX = (wide ? 0.08 : 0.06) * stageWidth;
+  const top = (wide ? 0.16 : 0.1) * stageHeight;
+  const bottom = stageHeight - (wide ? 0.14 : 0.08) * stageHeight - height;
+  const right = wide && place.endsWith("right");
+  const x = right ? stageWidth - marginX - width : marginX;
+  const y = place.startsWith("bottom") ? bottom : place.startsWith("middle") ? (stageHeight - height) / 2 : top;
+  return { x: Math.max(marginX * 0.5, x), y: Math.max(0, Math.min(y, stageHeight - height)) };
+}
+
+/** How far, as a share of the way between two places, the words travel through a hand-off. */
+export const DRIFT_SHARE = 0.35;
+/** Where two chapters share a place, the words rise this share of the stage's height instead. */
+export const DRIFT_RISE = 0.05;
+
+/**
+ * The drift of a hand-off's words in the picture's 0..1 units (y up): A's block slides by s times
+ * this as it melts out, and B's comes in from (1 - s) times it behind, so each end is exactly
+ * the chapter's own.
+ */
+export function driftBetween(a: Rect, b: Rect, stageWidth: number, stageHeight: number): [number, number] {
+  const dx = (b.x + b.width / 2 - (a.x + a.width / 2)) / stageWidth;
+  const dy = -(b.y + b.height / 2 - (a.y + a.height / 2)) / stageHeight;
+  if (Math.hypot(dx, dy) < 0.02) return [0, DRIFT_RISE];
+  return [dx * DRIFT_SHARE, dy * DRIFT_SHARE];
+}
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const out: string[] = [];
   let line = "";
@@ -67,8 +113,6 @@ function layoutSection(
 ): Layout {
   const wide = cssWidth >= WIDE;
   const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const left = (wide ? 0.08 : 0.06) * cssWidth;
-  const top = (wide ? 0.22 : 0.1) * cssHeight;
   const maxCss = wide ? Math.min(34 * rootSize, 0.44 * cssWidth) : 0.88 * cssWidth;
   const maxWidth = maxCss * ratio;
 
@@ -92,7 +136,9 @@ function layoutSection(
     }
     if (i < elements.length - 1) y += (parseFloat(style.marginBottom) || 0) * ratio;
   });
-  const rect: Rect = { x: left, y: top, width: widest / ratio, height: y / ratio };
+  const place = placeOf((section as HTMLElement).dataset?.place);
+  const at = placeBlock(place, widest / ratio, y / ratio, cssWidth, cssHeight);
+  const rect: Rect = { x: at.x, y: at.y, width: widest / ratio, height: y / ratio };
   return { lines, rect, em: em || 16 * ratio };
 }
 
