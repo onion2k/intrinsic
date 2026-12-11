@@ -3,8 +3,11 @@
   "configurations": [
     {
       "name": "dev",
-      "runtimeExecutable": "/Users/christopherneale/.nvm/versions/node/v24.21.0/bin/npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "{ . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use; } >/dev/null 2>&1; exec npm run dev -- --port 5173 --strictPort"
+      ],
       "port": 5173
     }
   ]
