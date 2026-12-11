@@ -30,6 +30,11 @@ export interface Timeline {
   readonly bpm: number;
   readonly seed: number;
   readonly chapters: readonly Chapter[];
+  /**
+   * Ids once given out as addresses whose chapters were dropped, each naming the chapter it now
+   * opens: an address given out is kept.
+   */
+  readonly retired?: Readonly<Record<string, string>>;
 }
 
 export interface Frame {
@@ -73,6 +78,10 @@ export function validateTimeline(
     if (!(c.aberration >= 0 && c.aberration <= 1)) {
       throw new Error(`Chapter "${c.id}" aberration must be between 0 and 1`);
     }
+  }
+  for (const [old, now] of Object.entries(timeline.retired ?? {})) {
+    if (ids.has(old)) throw new Error(`Retired id "${old}" is still in use by a chapter`);
+    if (!ids.has(now)) throw new Error(`Retired id "${old}" names "${now}", which is no chapter`);
   }
   // Every neighbouring pair is handed off by a drawing of its own, so a
   // reorder fails here, loudly, and never draws a cut.

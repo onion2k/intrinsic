@@ -1,9 +1,5 @@
 // slice > tunnel (slice > turn): the face-on torus's rings become the tunnel's, then the board, the dots and the wave come back. The crossing bands come before the dots: a screen at rounding 0 is the board, and the bands with no crossing set are not. The table is in src/scenes/poses.ts, held equal by a test.
 
-float stage(vec2 p, float t) {
-  return ramp(t, 0.2, 0.8);
-}
-
 float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_SLICE;
   Pose B = POSE_TUNNEL;

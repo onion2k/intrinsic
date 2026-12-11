@@ -81,10 +81,10 @@ export interface TestApi {
   setWords(on: boolean): void;
   /** Chooses free scrolling or chapters, as the toggle does. */
   setScrollFree(on: boolean): void;
-  /** Keeps the halo and bend but leaves the glyphs out. */
-  setGlyphs(on: boolean): void;
-  /** A chapter's text block, in CSS pixels from the top left. */
-  wordsRect(id: string): Rect;
+  /** Draws the window's letters without their border (true draws it, the default). */
+  setBorder(on: boolean): void;
+  /** A chapter's window letters, their bounds in CSS pixels from the top left. */
+  lettersRect(id: string): Rect;
   /** Draws the current frame, then measures inside a rectangle of CSS pixels. */
   measureRect(rect: Rect, options?: MeasureOptions): Measure | null;
   /** Lays the words out again from the page, as a resize does. */

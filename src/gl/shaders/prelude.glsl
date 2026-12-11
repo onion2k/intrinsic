@@ -6,28 +6,26 @@
 // anti-aliased edge, and the program's main() (generated, see
 // hold.glsl and handoff.glsl) writes it to red; the compose pass turns it
 // into paper and ink, so no scene chooses a colour.
-// The chapter's words come in as a texture: red is the glyphs, green a
-// halo over the text block. main() clears the ink under the halo and flips
-// it under the glyphs, so a scene that ignores the words still shows them.
+// The chapter's words come in as a texture, the heading alone: blue its big letters (the
+// window's opening), red the line round them and green the wider edge outside the line. Only a
+// hold's main() reads it, while the window is open; a hand-off draws no words.
 precision highp float;
 
 uniform vec2 uResolution;
 uniform float uTime;      // the ambient clock, seconds: position never adds to it
 uniform float uClock0;    // the clock when the move began, seconds: see figure()
 uniform float uBeatPhase; // 0 on the beat
-uniform float uGlyphs;    // 1 draws the glyphs; 0 only for a test that isolates them
+uniform float uBorder;    // 1 draws the letters' border; 0 only for a test that isolates it
 uniform float uWindow;    // at a hold, 1 on arrival: the picture seen only through the heading's big letters
 
 // The chapters of this draw. A hold uses A alone; a hand-off, A (the chapter
 // it leaves) and B (the one it reaches), with t through the hand-off.
 uniform float uLocalA;    // 0..1 through the chapter
 uniform float uSeedA;     // 0..1, per chapter
-uniform sampler2D uWordsA; // red: glyphs, green: halo over the text block, blue: the heading's big letters
+uniform sampler2D uWordsA; // the heading: blue its big letters, red the line round them, green the line's edge
 uniform float uLocalB;
 uniform float uSeedB;
-uniform sampler2D uWordsB;
 uniform float uT;         // 0..1 through the hand-off
-uniform vec2 uDrift;      // how far the words travel through the hand-off, in 0..1 of the picture (y up)
 
 out vec4 outColor;
 
@@ -97,7 +95,7 @@ float fRoundBox(vec2 p, vec2 b, float r) {
   return r - (length(max(d, 0.0)) + min(max(d.x, d.y), 0.0));
 }
 
-// Where two masks (0..1) overlap, the flip of them: for words over ink.
+// Where two masks (0..1) overlap, the flip of them: for the letters' line over ink.
 float flip(float a, float b) {
   return a + b - 2.0 * a * b;
 }
@@ -155,43 +153,19 @@ vec2 wordsUv() {
   return gl_FragCoord.xy / uResolution;
 }
 
-// The glyphs of a chapter's words, 0..1, at this pixel.
-float glyphs(sampler2D w) {
-  return texture(w, wordsUv()).r * uGlyphs;
-}
-
 // The heading's big letters, filling the screen, at this pixel: the window's opening.
 float bigLetters(sampler2D w) {
   return texture(w, wordsUv()).b;
 }
 
-// The halo over the text block: 1 well inside it, 0 well outside.
-float halo(sampler2D w) {
-  return texture(w, wordsUv()).g;
+// The line round the big letters, 0..1, drawn in the words' colour.
+float letterLine(sampler2D w) {
+  return texture(w, wordsUv()).r * uBorder;
 }
 
-// The same, with the block carried by a shift in 0..1 of the picture (a hand-off's drift).
-float halo(sampler2D w, vec2 shift) {
-  return texture(w, wordsUv() - shift).g;
-}
-
-// The glyphs melting from one chapter's into the next's as the stage s goes
-// 0 to 1. Each chapter's own letters stay whole at its end (A's fade out over
-// 0.3 to 0.55 of the stage, B's in over 0.45 to 0.7, so never both at full
-// strength), which is exactly each chapter's own at s = 0 and 1. Only around
-// the middle a blurred copy of each is mixed as a field and cut again, so the
-// letters swell and run into the others, and settle, instead of doubling.
-// Each block is read where its drift has carried it (shiftA, shiftB), so a block melts as it moves.
-float meltGlyphs(sampler2D a, sampler2D b, float s, vec2 shiftA, vec2 shiftB) {
-  vec2 ua = wordsUv() - shiftA, ub = wordsUv() - shiftB;
-  float plain = max(texture(a, ua).r * (1.0 - ramp(s, 0.3, 0.55)), texture(b, ub).r * ramp(s, 0.45, 0.7));
-  // Each block's blurred letters at nearly full weight through the middle: the blocks are in
-  // different places, so a half-and-half mix (as when they shared one) left each under the cut
-  // below, and the words vanished half way.
-  float soft = max(textureLod(a, ua, 1.5).r * (1.0 - ramp(s, 0.45, 0.7)), textureLod(b, ub, 1.5).r * ramp(s, 0.3, 0.55));
-  float melted = smoothstep(-0.04, 0.04, soft - 0.32);
-  float weight = ramp(s, 0.3, 0.45) * (1.0 - ramp(s, 0.55, 0.7));
-  return mix(plain, melted, weight) * uGlyphs;
+// The line's edge, wider than the line and under it: cleared to paper, so the line reads on any picture.
+float letterEdge(sampler2D w) {
+  return texture(w, wordsUv()).g * uBorder;
 }
 
 // ---- the figure: every chapter is this one picture at its own pose ----
@@ -201,8 +175,7 @@ float meltGlyphs(sampler2D a, sampler2D b, float s, vec2 shiftA, vec2 shiftB) {
 // parameter at a time. A scene's file is its pose (a constant, held equal to
 // src/scenes/poses.ts by a test). Two things are shared by every
 // chapter so that they read the same in each, and never start again at a
-// hand-off: the slow turn and the beat's pulse. The words are drawn over the
-// figure on their halo, and bend nothing.
+// hand-off: the slow turn and the beat's pulse. The words bend nothing.
 
 struct Pose {
   float shape;    // the measure of distance: 0 round, 1 square, 2 triangle, evenly between

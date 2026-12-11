@@ -86,7 +86,7 @@ describe("timeline", () => {
 
   it("gives the site's chapters their aberration", () => {
     expect(content.chapters.map((c) => c.aberration)).toEqual([
-      0, 0, 0.1, 0.15, 0.1, 0.2, 0.15, 0.2, 0.2, 0.25, 0.25, 0.25, 0.25, 0.6, 0.6, 0.5, 0.5, 0.4, 0.6, 0.6, 0.8, 0.5, 0.5, 0.45, 0.4, 0.4,
+      0, 0, 0.1, 0.15, 0.1, 0.2, 0.2, 0.25, 0.25, 0.25, 0.25, 0.6, 0.6, 0.5, 0.5, 0.4, 0.6, 0.6, 0.8, 0.5, 0.5, 0.45, 0.4, 0.4,
     ]);
   });
 
@@ -94,9 +94,22 @@ describe("timeline", () => {
     const tones = content.chapters.map((c) => c.tone ?? "mono");
     expect(tones.slice(0, 2)).toEqual(["mono", "mono"]);
     expect(tones).toEqual([
-      "mono", "mono", "signal", "press", "mono", "ember", "mono", "cross", "spectrum", "mono", "mono", "mono", "mono",
+      "mono", "mono", "signal", "press", "mono", "ember", "spectrum", "mono", "mono", "mono", "mono",
       "mono", "violet", "mono", "mono", "sea", "mono", "acid", "mono", "rose", "mono", "dusk", "mono", "mono",
     ]);
+  });
+
+  // Dazzle and crossing were dropped (the user, 2026-12-11), but their ids had been given out as
+  // addresses: each names the chapter that now stands where it stood.
+  it("keeps the retired chapters' ids, each naming a chapter", () => {
+    expect(content.retired).toEqual({ dazzle: "conveyor", crossing: "conveyor" });
+    expect(content.chapters.map((c) => c.id)).not.toContain("dazzle");
+    expect(content.chapters.map((c) => c.id)).not.toContain("crossing");
+  });
+
+  it("refuses a retired id that names no chapter, or one still in use, by name", () => {
+    expect(() => validateTimeline({ ...tl, retired: { old: "nope" } }, sceneIds, handoffKeys)).toThrow(/"old".*"nope"/);
+    expect(() => validateTimeline({ ...tl, retired: { [tl.chapters[0]!.id]: tl.chapters[1]!.id } }, sceneIds, handoffKeys)).toThrow(/still in use/);
   });
 
   it("refuses timelines that cannot be played, by name", () => {
@@ -128,10 +141,10 @@ describe("timeline", () => {
     }
   });
 
-  it("asks for exactly the site's twenty-five hand-offs, in order", () => {
+  it("asks for exactly the site's twenty-three hand-offs, in order", () => {
     const keys = content.chapters.slice(0, -1).map((c, i) => handoffKeyOf(c, content.chapters[i + 1]!));
     expect(keys).toEqual([
-      "rings>grid", "grid>shift", "shift>weave", "weave>floor", "floor>whirl", "whirl>dazzle", "dazzle>crossing", "crossing>conveyor",
+      "rings>grid", "grid>shift", "shift>weave", "weave>floor", "floor>whirl", "whirl>conveyor",
       "conveyor>orbit", "orbit>shade", "shade>skin", "skin>slice", "slice>tunnel", "tunnel>kaleido", "kaleido>drift", "drift>coil",
       "coil>lagoon", "lagoon>spiral", "spiral>vortex", "vortex>prism", "prism>bloom", "bloom>echo", "echo>tide", "tide>moire", "moire>rings",
     ]);

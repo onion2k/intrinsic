@@ -62,7 +62,7 @@ describe("the figure's later abilities", () => {
     }
   });
   it("leave the colour and the tiles' motion off in every chapter drawn before them", () => {
-    const before = ["rings", "grid", "floor", "dazzle", "orbit", "shade", "skin", "slice", "tunnel", "drift", "coil", "spiral", "prism", "echo"];
+    const before = ["rings", "grid", "floor", "orbit", "shade", "skin", "slice", "tunnel", "drift", "coil", "spiral", "prism", "echo"];
     for (const id of before) {
       const p = poses[id]!;
       expect([p.inks, p.border, p.slide, p.travel, p.morph, p.arcs, p.glide], id).toEqual([0, 0, 0, 0, 0, 0, 0]);

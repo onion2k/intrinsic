@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { timeline } from "../../src/content/timeline";
 import { travelSteps } from "../../src/timeline/director";
 import { SCRUB_WHEEL_PX } from "../../src/timeline/gesture";
-import { driftBetween } from "../../src/gl/words";
 import { frame, press, swipe, wheel } from "./input";
 
 // Steps to move one chapter, and to land the longest move there is (Home or
@@ -176,7 +175,7 @@ test("a step leaves no drawing queued", async ({ page }) => {
 // so a hold and its hand-off's start beat together), and at t = 1 what the next chapter's scene program draws
 // at its hold. Under 1% of the 256 sampled points may differ by more than 0.5.
 test("hand-offs criterion 1: each begins and ends on its chapters' own pictures", async ({ page }) => {
-  test.setTimeout(180000); // 25 pairs, four pictures each: over 30 s in the full check, beside the pop checks
+  test.setTimeout(180000); // 23 pairs, four pictures each: over 30 s in the full check, beside the pop checks
   await open(page);
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
@@ -230,9 +229,40 @@ test("hand-offs criterion 1: each begins and ends on its chapters' own pictures"
 // 0.16 on either: that pair is held by its M, below, as before. Three moves read as cuts at
 // first and were slowed or redrawn, not given room: shift>weave 0.328, weave>floor 0.320 and
 // floor>whirl 0.301 (the arcs' measure streamed ten bands inward, however slow the move).
-export const M1 = 0.28;
+// Again 2026-12-11, for the 24-chapter film (dazzle and crossing gone, the block of words gone,
+// so the whole picture is measured): one M1 no longer fits. The polished most is 0.297
+// (weave>floor, phone), above the mildest cuts: conveyor>orbit 0.234 (desk), turn>kaleido 0.285
+// (phone). And a pair's figure moves by some hundredths with the clock its move starts on
+// (weave>floor read 0.262 alone, 0.289 and 0.297 in the run as weave and floor's moves went from
+// 16 to 20 beats). So M1 is one per pair, as M is: midway between the pair's polished most and
+// its hard cut at t = 0.5, each the worse of desk and phone (in that order, in the comment).
+export const M1: Record<string, number> = {
+  "arrival>lattice": 0.272, // 0.035, 0.508
+  "lattice>shift": 0.281, // 0.109, 0.453
+  "shift>weave": 0.321, // 0.250, 0.391
+  "weave>floor": 0.367, // 0.297, 0.438
+  "floor>whirl": 0.342, // 0.207, 0.477
+  "whirl>conveyor": 0.371, // 0.285, 0.457
+  "conveyor>orbit": 0.162, // 0.090, 0.234
+  "orbit>shade": 0.170, // 0.004, 0.336
+  "shade>skin": 0.084, // 0.012, 0.156
+  "skin>slice": 0.342, // 0.180, 0.504
+  "slice>turn": 0.340, // 0.156, 0.523
+  "turn>kaleido": 0.179, // 0.074, 0.285
+  "kaleido>drift": 0.332, // 0.254, 0.410
+  "drift>coil": 0.412, // 0.090, 0.734
+  "coil>lagoon": 0.192, // 0.020, 0.363
+  "lagoon>spiral": 0.246, // 0.039, 0.453
+  "spiral>vortex": 0.264, // 0.086, 0.441
+  "vortex>prism": 0.371, // 0.266, 0.477
+  "prism>bloom": 0.232, // 0.098, 0.367
+  "bloom>echo": 0.295, // 0.125, 0.465
+  "echo>tide": 0.244, // 0.004, 0.484
+  "tide>moire": 0.270, // 0.051, 0.488
+  "moire>rest": 0.251, // 0.063, 0.438
+};
 test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the scenes' own motion", async ({ page }) => {
-  test.setTimeout(6000000); // 25 moves' steps, each drawn three times and read back on SwiftShader: about 15 min on desk alone, over 45 in the full check, where three such tests share the machine
+  test.setTimeout(6000000); // 23 moves' steps, each drawn three times and read back on SwiftShader: about 15 min on desk alone, over 45 in the full check, where three such tests share the machine
   await open(page);
   const r = await page.evaluate((moves) => {
     const api = window.__intrinsic!;
@@ -259,7 +289,7 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
     return out;
   }, timeline.chapters.slice(0, -1).map((_, i) => travelSteps(timeline, i, i + 1)));
   for (const p of r) {
-    expect(p.worst, `${p.pair}: the largest excess jump, at t = ${p.at.toFixed(2)} (all: ${JSON.stringify(r)})`).toBeLessThanOrEqual(M1);
+    expect(p.worst, `${p.pair}: the largest excess jump, at t = ${p.at.toFixed(2)} (all: ${JSON.stringify(r)})`).toBeLessThanOrEqual(M1[p.pair]!);
   }
 });
 
@@ -305,39 +335,37 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
 // but the whole plane winding or unwinding fast enough to flip a third of the points each frame.
 // floor's and whirl's moves became 14 beats and vortex's 16, and whirl>dazzle and vortex>prism
 // were re-sliced, before these figures.
-// Calibrated again 2026-12-11 for the 26-chapter film, desk, on coverage, each pair's polished
+// Calibrated again 2026-12-11 for the 24-chapter film, desk, on coverage, each pair's polished
 // most and its hard cut at t = 0.5 (in that order, in the comment), its M midway. The frame
 // that lands is left out: it opens the window, a cut on purpose, held by the window's test.
 export const M: Record<string, number> = {
-  "arrival>lattice": 0.262, // 0.035, 0.488
-  "lattice>shift": 0.252, // 0.074, 0.430
-  "shift>weave": 0.373, // 0.250, 0.496
-  "weave>floor": 0.350, // 0.266, 0.434
-  "floor>whirl": 0.340, // 0.289, 0.391
-  "whirl>dazzle": 0.398, // 0.219, 0.578
-  "dazzle>crossing": 0.268, // 0.019, 0.516
-  "crossing>conveyor": 0.324, // 0.207, 0.441
-  "conveyor>orbit": 0.242, // 0.094, 0.391
-  "orbit>shade": 0.238, // 0.066, 0.410
-  "shade>skin": 0.092, // 0.023, 0.160
-  "skin>slice": 0.309, // 0.078, 0.539
-  "slice>turn": 0.312, // 0.141, 0.484
-  "turn>kaleido": 0.221, // 0.090, 0.352
-  "kaleido>drift": 0.334, // 0.254, 0.414
-  "drift>coil": 0.363, // 0.082, 0.644
-  "coil>lagoon": 0.254, // 0.027, 0.480
-  "lagoon>spiral": 0.258, // 0.047, 0.469
-  "spiral>vortex": 0.312, // 0.168, 0.457
-  "vortex>prism": 0.373, // 0.309, 0.438
-  "prism>bloom": 0.322, // 0.121, 0.523
-  "bloom>echo": 0.303, // 0.129, 0.477
-  "echo>tide": 0.205, // 0.062, 0.348
-  "tide>moire": 0.246, // 0.019, 0.473
-  "moire>rest": 0.258, // 0.074, 0.441
+  "arrival>lattice": 0.274, // 0.039, 0.508
+  "lattice>shift": 0.266, // 0.078, 0.453
+  "shift>weave": 0.350, // 0.258, 0.441
+  "weave>floor": 0.391, // 0.270, 0.512
+  "floor>whirl": 0.373, // 0.270, 0.477
+  "whirl>conveyor": 0.393, // 0.328, 0.457
+  "conveyor>orbit": 0.181, // 0.129, 0.234
+  "orbit>shade": 0.194, // 0.004, 0.383
+  "shade>skin": 0.099, // 0.023, 0.176
+  "skin>slice": 0.307, // 0.102, 0.512
+  "slice>turn": 0.350, // 0.172, 0.527
+  "turn>kaleido": 0.209, // 0.063, 0.355
+  "kaleido>drift": 0.393, // 0.313, 0.473
+  "drift>coil": 0.420, // 0.090, 0.750
+  "coil>lagoon": 0.215, // 0.023, 0.406
+  "lagoon>spiral": 0.250, // 0.047, 0.453
+  "spiral>vortex": 0.304, // 0.156, 0.453
+  "vortex>prism": 0.395, // 0.313, 0.477
+  "prism>bloom": 0.240, // 0.113, 0.367
+  "bloom>echo": 0.312, // 0.160, 0.465
+  "echo>tide": 0.252, // 0.020, 0.484
+  "tide>moire": 0.291, // 0.055, 0.527
+  "moire>rest": 0.308, // 0.094, 0.523
 };
 test("hand-offs criterion 2: through a real move, no hand-off pops beyond the scenes' own motion", async ({ page }, info) => {
   test.skip(info.project.name !== "desk", "calibrated on desk; phone is held by M1");
-  test.setTimeout(6000000); // 25 moves, each step drawn three times and read back on SwiftShader: about 14 min on desk alone, over 45 in the full check
+  test.setTimeout(6000000); // 23 moves, each step drawn three times and read back on SwiftShader: about 14 min on desk alone, over 45 in the full check
   await open(page);
   const moves = timeline.chapters.slice(0, -1).map((_, i) => travelSteps(timeline, i, i + 1));
   const r = await page.evaluate(() => {
@@ -369,61 +397,6 @@ test("hand-offs criterion 2: through a real move, no hand-off pops beyond the sc
   for (const p of r) {
     expect(p.steps, `${p.pair}: a real move`).toBe(moves[r.indexOf(p)]);
     expect(p.worst, `${p.pair}: the largest excess jump, at t = ${p.at.toFixed(2)} (all: ${JSON.stringify(r)})`).toBeLessThanOrEqual(M[p.pair]!);
-  }
-});
-
-// Hand-offs, criterion 5: the letters melt. Halfway through, the glyphs the hand-off draws (what
-// turning them off changes where the words are) differ from chapter A's glyphs and from chapter
-// B's, each drawn alone at the same position and clock. The words are measured where they are
-// half way: each block carried half its drift (A's forward, B's back, driftBetween), each on its
-// own 16x16 grid. The glyphs are some 1% to 12% of the points of a text block, so 1% of the
-// points (6 of 512) must differ from each, as at criterion 9 of the holds. Before the words
-// moved this was one box round both blocks; with the blocks in different corners that box was
-// most of the screen, and its points barely touched a letter (2026-12-11).
-test("hand-offs criterion 5: mid hand-off the glyphs are neither chapter's own", async ({ page }) => {
-  test.setTimeout(120000); // 20 pairs, two blocks each, three pictures each: 26 s alone, over 30 s in the full check
-  await open(page);
-  const layout = await page.evaluate(() => {
-    const api = window.__intrinsic!;
-    const stage = document.querySelector<HTMLCanvasElement>("#stage")!;
-    return { w: stage.clientWidth, h: stage.clientHeight, rects: api.chapters.map((id) => api.wordsRect(id)) };
-  });
-  const pairs = layout.rects.slice(0, -1).map((ra, i) => {
-    const rb = layout.rects[i + 1]!;
-    const [dx, dy] = driftBetween(ra, rb, layout.w, layout.h);
-    // Half the drift, in CSS pixels down the screen (the drift is in the picture's units, y up).
-    const sx = 0.5 * dx * layout.w, sy = -0.5 * dy * layout.h;
-    return [{ ...ra, x: ra.x + sx, y: ra.y + sy }, { ...rb, x: rb.x - sx, y: rb.y - sy }];
-  });
-  const r = await page.evaluate((pairs) => {
-    const api = window.__intrinsic!;
-    api.step(5);
-    type R = { x: number; y: number; width: number; height: number };
-    const glyphsAt = (draw: () => void, rects: R[]) => {
-      draw();
-      const on = rects.flatMap((rect) => api.measureRect(rect)!.values);
-      api.setGlyphs(false);
-      const off = rects.flatMap((rect) => api.measureRect(rect)!.values);
-      api.setGlyphs(true);
-      return on.map((v, i) => Math.abs(v - off[i]!) > 0.5);
-    };
-    const out: { pair: string; fromA: number; fromB: number }[] = [];
-    for (let i = 0; i + 1 < api.chapters.length; i++) {
-      const from = api.chapters[i]!, to = api.chapters[i + 1]!;
-      const rects = pairs[i]!;
-      api.seekHandoff(from, 0.5);
-      const position = api.state().position;
-      const mid = glyphsAt(() => api.seekHandoff(from, 0.5), rects);
-      const a = glyphsAt(() => api.seekScene(from, position), rects);
-      const b = glyphsAt(() => api.seekScene(to, position), rects);
-      const diff = (p: boolean[], q: boolean[]) => p.filter((v, k) => v !== q[k]).length / p.length;
-      out.push({ pair: `${from}>${to}`, fromA: diff(mid, a), fromB: diff(mid, b) });
-    }
-    return out;
-  }, pairs);
-  for (const p of r) {
-    expect(p.fromA, `${p.pair}: glyphs differing from the first chapter's (all: ${JSON.stringify(r)})`).toBeGreaterThan(0.01);
-    expect(p.fromB, `${p.pair}: glyphs differing from the second chapter's (all: ${JSON.stringify(r)})`).toBeGreaterThan(0.01);
   }
 });
 
@@ -519,125 +492,93 @@ test("the kick follows the clock, not the playhead", async ({ page }) => {
   expect(r.phase1).not.toBeCloseTo(r.phase0, 1);
 });
 
-// Criterion 9: at each hold the words change the picture, and the halo
-// leaves the text block mostly paper.
-test("at every hold the words are drawn, and the block is mostly paper", async ({ page }) => {
-  await open(page);
-  const chapters = await page.evaluate(() => window.__intrinsic!.chapters);
-  for (const id of chapters) {
-    const r = await page.evaluate((id) => {
-      const api = window.__intrinsic!;
-      api.seek(api.holdPosition(id));
-      const rect = api.wordsRect(id);
-      const on = api.measureRect(rect)!;
-      api.setGlyphs(false);
-      const off = api.measureRect(rect)!;
-      api.setGlyphs(true);
-      return { rect, on, off };
-    }, id);
-    expect(r.rect.width, `${id} rect width`).toBeGreaterThan(40);
-    expect(r.rect.height, `${id} rect height`).toBeGreaterThan(20);
-    // Not the means: the halo takes about as much ink as the glyphs add. Only
-    // the glyphs differ between these frames (the halo and the bend stay), so
-    // the share of sampled points that flip says whether the glyphs were drawn.
-    // Measured 2026-12-09: 0.023 to 0.121 across chapters, desk and phone, the
-    // short texts lowest; exactly 0 everywhere with the glyph flip removed. So
-    // 0.01 (3 of 256 points) sits between the two.
-    const changed = r.on.values.filter((v: number, i: number) => Math.abs(v - r.off.values[i]!) > 0.5).length / r.on.values.length;
-    expect(changed, `${id} share of points changed by the glyphs`).toBeGreaterThan(0.01);
-    expect(r.on.mean, `${id} ink inside the text block`).toBeLessThan(0.35);
-  }
-});
-
-// The words are laid out inside the stage, never under the rail: at 320px
-// the rail once covered the end of each line.
-// The words are drawn inside the picture, on a paper halo, and nothing else: the figure runs
-// straight under them. Below the block, or above it where it sits low (beside it on a phone is off the screen), past the
-// halo's reach (its padding and blur are three em, under 64 px at both widths), the picture
-// with the words is the
-// picture without them, point for point, in every chapter. A push round the words bent the
-// figure out to 12% of the short side beyond the halo, and was taken out as clutter.
-test("the figure is not bent round the words", async ({ page }) => {
+// Criterion 10: the words come from the page, said once. The window's letters are the section's
+// heading: changing it changes them.
+test("changing a section's heading changes the window's letters", async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
-    const shortSide = Math.min(innerWidth, innerHeight);
-    const stageHeight = document.querySelector<HTMLCanvasElement>("#stage")!.clientHeight;
-    return api.chapters.map((id) => {
-      const w = api.wordsRect(id);
-      const band = 0.1 * shortSide;
-      const below = w.y + w.height + 64;
-      const beside = { x: w.x, y: below + band <= stageHeight ? below : w.y - 64 - band, width: w.width, height: band };
-      api.seek(api.holdPosition(id));
-      const on = api.measureRect(beside)!.values;
-      api.setWords(false);
-      const off = api.measureRect(beside)!.values;
-      api.setWords(true);
-      return { id, differ: on.filter((v, i) => Math.abs(v - off[i]!) > 0.1).length / on.length };
-    });
-  });
-  for (const c of r) expect(c.differ, `${c.id}: points below the words that the words change (all: ${JSON.stringify(r)})`).toBe(0);
-});
-
-// Each chapter's words sit in the place its section names, so the words move from chapter to
-// chapter: at a desk's width, left and right in their halves and top, middle and bottom in their
-// thirds; on a phone, top, middle and bottom alone (one column). Neighbours are in different places.
-test("every chapter's words sit in their own place", async ({ page }) => {
-  await open(page);
-  const r = await page.evaluate(() => {
-    const api = window.__intrinsic!;
-    const stage = document.querySelector<HTMLCanvasElement>("#stage")!;
-    return {
-      w: stage.clientWidth,
-      h: stage.clientHeight,
-      blocks: api.chapters.map((id) => ({
-        id,
-        place: document.querySelector<HTMLElement>(`[data-chapter="${id}"]`)!.dataset.place ?? "",
-        rect: api.wordsRect(id),
-      })),
-    };
-  });
-  const wide = r.w >= 700;
-  r.blocks.forEach(({ id, place, rect }, i) => {
-    const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
-    const third = place.startsWith("top") ? 0 : place.startsWith("middle") ? 1 : 2;
-    expect(Math.floor((3 * cy) / r.h), `${id} (${place}): its third, top to bottom`).toBe(third);
-    if (wide) expect(cx > r.w / 2, `${id} (${place}): its half`).toBe(place.endsWith("right"));
-    if (i > 0) expect(place, `${id}: a place of its own, not its neighbour's`).not.toBe(r.blocks[i - 1]!.place);
-  });
-});
-
-test("every chapter's words sit clear of the rail", async ({ page }) => {
-  await open(page);
-  for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
-    await page.setViewportSize(size);
-    const r = await page.evaluate(async () => {
-      await new Promise((done) => requestAnimationFrame(done));
-      const api = window.__intrinsic!;
-      api.rebuildWords();
-      const rail = document.querySelector(".rail")!.getBoundingClientRect();
-      return { railLeft: rail.left, rects: api.chapters.map((id) => ({ id, rect: api.wordsRect(id) })) };
-    });
-    for (const { id, rect } of r.rects) {
-      expect(rect.x + rect.width, `${id} at ${size.width}px, right edge against the rail`).toBeLessThanOrEqual(r.railLeft);
-    }
-  }
-});
-
-// Criterion 10: the words come from the page, said once.
-test("changing a section's heading changes the picture", async ({ page }) => {
-  await open(page);
-  const r = await page.evaluate(() => {
-    const api = window.__intrinsic!;
-    api.seek(api.holdPosition("lattice"));
-    const rect = api.wordsRect("lattice");
-    const before = api.measureRect(rect)!;
+    api.seek(api.holdPosition("arrival"));
+    api.go(1);
+    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
+    api.step(1);
+    const rect = api.lettersRect("lattice");
+    const before = api.measureRect(rect, { grid: 48 })!.values;
     document.querySelector('[data-chapter="lattice"] h2')!.textContent = "MMMM WWWW MMMM";
     api.rebuildWords();
-    const after = api.measureRect(rect)!;
-    return { before, after };
+    const after = api.measureRect(rect, { grid: 48 })!.values;
+    return { window: api.state().window, differ: after.filter((v, i) => Math.abs(v - before[i]!) > 0.5).length / after.length };
   });
-  expect([r.after.mean, r.after.spread]).not.toEqual([r.before.mean, r.before.spread]);
+  expect(r.window).toBe(1);
+  expect(r.differ).toBeGreaterThan(0.05);
+});
+
+// The words are the window alone (the user, 2026-12-11): the block of text drawn over each hold,
+// and melted through each hand-off, is gone. Two seconds after arriving, and anywhere in a
+// hand-off, the picture with the words is the picture without them, point for point.
+test("after the window closes, and through every hand-off, no words are drawn", async ({ page }) => {
+  test.setTimeout(120000); // 23 hand-offs and 24 holds, two pictures each
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    const differ = (draw: () => void) => {
+      draw();
+      const on = api.measure()!.values;
+      api.setWords(false);
+      const off = api.measure()!.values;
+      api.setWords(true);
+      return on.filter((v, i) => Math.abs(v - off[i]!) > 0.1).length / on.length;
+    };
+    const out: { at: string; differ: number }[] = [];
+    for (let i = 0; i < api.chapters.length; i++) {
+      const id = api.chapters[i]!;
+      if (i + 1 < api.chapters.length) out.push({ at: `${id}>`, differ: differ(() => api.seekHandoff(id, 0.5)) });
+      out.push({ at: id, differ: differ(() => api.seek(api.holdPosition(id))) });
+    }
+    // And after an arrival, once the window has closed.
+    api.seek(api.holdPosition("orbit"));
+    api.go(1);
+    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
+    api.step(126, false);
+    out.push({ at: `shade, 2.1 s after arriving (window ${api.state().window})`, differ: differ(() => api.step(0)) });
+    return out;
+  });
+  for (const p of r) expect(p.differ, `${p.at}: points the words change`).toBe(0);
+});
+
+// The window's letters carry a border (chosen 2026-12-11): a line in the words' colour with a
+// paper-coloured edge outside it, so the letters read where the picture inside them is black.
+// At shade (black paper, dots) as the window opens, the border changes a share of the letters'
+// box, most of it to the words' white. Measured 2026-12-11 on a 96x96 grid: 6.8% of the box on
+// desk and 21.7% on phone, 73% of it white on both (the rest the RGB split's fringes at the
+// line's edges, and the edge clearing dots to black; inside shade's letters is mostly black
+// already, so that is a small share). Without the border nothing in the box changes.
+test("on arrival the window's letters carry their border, white edged in black", async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const api = window.__intrinsic!;
+    api.seek(api.holdPosition("orbit"));
+    api.go(1);
+    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
+    api.step(1);
+    const rect = api.lettersRect("shade");
+    const on = api.measureRect(rect, { output: true, grid: 96 })!;
+    api.setBorder(false);
+    const off = api.measureRect(rect, { output: true, grid: 96 })!;
+    api.setBorder(true);
+    const changed = on.values.map((v, i) => i).filter((i) => Math.abs(on.values[i]! - off.values[i]!) > 0.3);
+    const share = (keep: (v: number) => boolean) => (changed.length ? changed.filter((i) => keep(on.values[i]!)).length / changed.length : 0);
+    return {
+      window: api.state().window,
+      rect,
+      changed: changed.length / on.values.length,
+      white: share((v) => v > 0.85),
+    };
+  });
+  expect(r.window).toBe(1);
+  expect(r.rect.width, "the letters' box").toBeGreaterThan(100);
+  expect(r.changed, "share of the letters' box the border changes").toBeGreaterThan(0.03);
+  expect(r.white, "share of those turned the words' white").toBeGreaterThan(0.5);
 });
 
 test("the page's sections and the timeline's chapters are the same list", async ({ page }) => {
@@ -664,7 +605,7 @@ test("criterion 1: wheel and keys never scroll the document", async ({ page }) =
 });
 
 test("criterion 2: one wheel gesture moves one chapter, and the rest is ignored", async ({ page }) => {
-  await open(page);
+  await open(page, "/?test&scroll=chapters");
   await wheel(page, 30);
   expect((await state(page)).hold, "30 px is under the threshold").toBe("arrival");
   await wheel(page, 100);
@@ -685,7 +626,7 @@ test("criterion 2: one wheel gesture moves one chapter, and the rest is ignored"
 });
 
 test("criterion 3: the keys and the swipe move", async ({ page }) => {
-  await open(page);
+  await open(page, "/?test&scroll=chapters");
   const expectations: [string, string][] = [
     ["ArrowDown", "lattice"],
     ["PageDown", "shift"],
@@ -907,7 +848,9 @@ test.describe("without script", () => {
   test("the words are all there and the stage is not", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("#stage")).toBeHidden();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Intrinsic");
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toContainText("Still");
     await expect(page.locator(".card")).toHaveCount(timeline.chapters.length);
     for (const card of await page.locator(".card").all()) await expect(card).toBeVisible();
     await expect(page.locator(".rail")).toHaveCount(0);
@@ -919,17 +862,20 @@ test.describe("without script", () => {
   });
 });
 
-// Free scrolling (the toggle at the rail's foot, or `?scroll=free`): the wheel
-// scrubs the playhead, a chapter for SCRUB_WHEEL_PX of it, a hand-off played as
-// far as the reader scrolls, and once the wheel is quiet the film settles on the
-// nearest chapter, where the hash follows. The toggle is clicked as a reader does.
+// Free scrolling, the page's default since 2026-12-11 (`?scroll=chapters`, or the toggle at the
+// rail's foot, for a chapter at a time): the wheel scrubs the playhead, a chapter for
+// SCRUB_WHEEL_PX (800) of it, a hand-off played as far as the reader scrolls, and once the
+// wheel is quiet the film settles on the nearest chapter, where the hash follows. The toggle
+// is clicked as a reader does.
 test("scrolling freely, the wheel plays a hand-off part way, then the film settles on the nearest chapter", async ({ page }) => {
   await open(page);
   const toggle = page.locator(".scroll-toggle");
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle, "the page opens scrolling freely").toHaveAttribute("aria-pressed", "true");
   expect((await state(page)).scrollFree).toBe(true);
+  await wheel(page, 400);
+  expect((await state(page)).position, "400 px is half a chapter").toBeCloseTo(0.5, 2);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  await page.evaluate(() => window.__intrinsic!.seek(0));
   await wheel(page, 0.4 * SCRUB_WHEEL_PX);
   let s = await state(page);
   expect(s.position, "0.4 of a chapter on").toBeCloseTo(0.4, 2);
@@ -948,8 +894,17 @@ test("scrolling freely, the wheel plays a hand-off part way, then the film settl
   await page.evaluate(() => window.__intrinsic!.step(120));
   expect((await state(page)).hold, "settles forward again: 0.7 is nearer lattice").toBe("lattice");
   await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await wheel(page, 0.4 * SCRUB_WHEEL_PX);
-  expect((await state(page)).hold, "by chapters again, a wheel moves a whole chapter").toBe("shift");
+  expect((await state(page)).hold, "by chapters, a wheel moves a whole chapter").toBe("shift");
+});
+
+test("?scroll=chapters opens a chapter at a time", async ({ page }) => {
+  await open(page, "/?test&scroll=chapters");
+  expect((await state(page)).scrollFree).toBe(false);
+  await expect(page.locator(".scroll-toggle")).toHaveAttribute("aria-pressed", "false");
+  await wheel(page, 100);
+  expect((await state(page)).hold).toBe("lattice");
 });
 
 test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page }) => {
@@ -958,7 +913,7 @@ test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page
   const h = await page.evaluate(() => innerHeight);
   await swipe(page, 0.8 * h, 0.3 * h);
   const s = await state(page);
-  expect(s.position, "half a screen up is half a chapter on").toBeCloseTo(0.5, 2);
+  expect(s.position, "half a screen up is a quarter of a chapter on: two screens a chapter").toBeCloseTo(0.25, 2);
   expect(s.travelling).toBe(true);
   await page.evaluate(() => window.__intrinsic!.step(120));
   expect((await state(page)).travelling).toBe(false);
@@ -988,6 +943,53 @@ test("on arrival the picture is seen through the heading's letters, then the hol
   expect(r.opened.inked).toBeLessThan(r.opened.plain / 2);
   expect(r.closed.window).toBe(0);
   expect(r.closed.differ).toBeLessThan(0.01);
+});
+
+// The header and footer (2026-12-11): the site's title and the credits on two angled bands
+// fixed over the stage. They are read by everyone, so they never cover the rail's buttons, the
+// scroll toggle or the window's letters: at each width, the middle and the corners of each are
+// what the page shows at that point, not a band. And each band is seen, not under the canvas.
+test("the header and footer cover neither the rail, the toggle nor the window's letters", async ({ page }) => {
+  await open(page);
+  for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
+    await page.setViewportSize(size);
+    await frame(page);
+    await expect(page.getByRole("banner")).toContainText("Intrinsic");
+    await expect(page.getByRole("contentinfo")).toContainText("Intrinsic Gravity");
+    const covered = await page.evaluate(() => {
+      const api = window.__intrinsic!;
+      api.rebuildWords();
+      const bands = Array.from(document.querySelectorAll<HTMLElement>(".masthead, .credits"));
+      const under = (x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        return !!el && bands.some((b) => b.contains(el));
+      };
+      const points = (r: { x: number; y: number; width: number; height: number }) => [
+        [r.x + r.width / 2, r.y + r.height / 2],
+        [r.x + 2, r.y + 2],
+        [r.x + r.width - 2, r.y + 2],
+        [r.x + 2, r.y + r.height - 2],
+        [r.x + r.width - 2, r.y + r.height - 2],
+      ];
+      const out: string[] = [];
+      // And they are seen: at the middle of each one's first line of text, the page shows the band.
+      for (const b of bands) {
+        const r = b.querySelector("h1, p")!.getBoundingClientRect();
+        if (!under(r.x + r.width / 2, r.y + r.height / 2)) out.push(`the ${b.className} is hidden at its own text`);
+      }
+      const controls = Array.from(document.querySelectorAll<HTMLElement>(".rail button, .scroll-toggle"));
+      for (const c of controls) {
+        const r = c.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) continue; // scrolled out of the rail's view
+        for (const [x, y] of points(r)) if (under(x!, y!)) out.push(`${c.getAttribute("aria-label")} at ${Math.round(x!)},${Math.round(y!)}`);
+      }
+      for (const id of api.chapters) {
+        for (const [x, y] of points(api.lettersRect(id))) if (under(x!, y!)) out.push(`${id}'s letters at ${Math.round(x!)},${Math.round(y!)}`);
+      }
+      return out;
+    });
+    expect(covered, `covered at ${size.width} by ${size.height}`).toEqual([]);
+  }
 });
 
 test("the rail's marker follows the playhead between the ticks", async ({ page }) => {

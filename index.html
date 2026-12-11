@@ -7,172 +7,172 @@
     <meta name="description" content="Draft: a scroll-led shader film." />
   </head>
   <body>
+    <!--
+      The site's title and its credits, on two angled bands fixed over the stage
+      (src/styles/site.css); without the stage, a plain head and foot to the page.
+    -->
+    <header class="masthead">
+      <h1>Intrinsic</h1>
+      <p>A scroll-led film</p>
+    </header>
     <canvas id="stage" aria-hidden="true"></canvas>
     <!--
       Draft words, standing in until the author writes them. Each section's
       data-chapter is a chapter id in src/content/timeline.ts, and a test
-      holds the two lists equal. data-place is where its words sit over the
-      picture (src/gl/words.ts, PLACES); neighbours sit in different places,
-      so the words travel through each hand-off.
+      holds the two lists equal. The picture draws only each heading, as the
+      window's letters on arrival (src/gl/words.ts); the rest is for reading
+      without the stage, and for screen readers.
     -->
     <main>
-      <section class="chapter" data-chapter="arrival" data-place="top-left" aria-labelledby="h-arrival">
+      <section class="chapter" data-chapter="arrival" aria-labelledby="h-arrival">
         <div class="card">
-          <h1 id="h-arrival">Intrinsic</h1>
+          <h2 id="h-arrival">Intrinsic</h2>
           <p>Draft. Rings, and nothing else. Scroll to follow them.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="lattice" data-place="bottom-left" aria-labelledby="h-lattice">
+      <section class="chapter" data-chapter="lattice" aria-labelledby="h-lattice">
         <div class="card">
           <h2 id="h-lattice">Lattice</h2>
           <p>Draft. A grid swells around the weight at its centre.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="shift" data-place="top-right" aria-labelledby="h-shift">
+      <section class="chapter" data-chapter="shift" aria-labelledby="h-shift">
         <div class="card">
           <h2 id="h-shift">Shift</h2>
           <p>Draft. The rows come loose and slide past each other.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="weave" data-place="bottom-right" aria-labelledby="h-weave">
+      <section class="chapter" data-chapter="weave" aria-labelledby="h-weave">
         <div class="card">
           <h2 id="h-weave">Weave</h2>
           <p>Draft. The rows bend into arcs and print over each other.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="floor" data-place="top-right" aria-labelledby="h-floor">
+      <section class="chapter" data-chapter="floor" aria-labelledby="h-floor">
         <div class="card">
           <h2 id="h-floor">Floor</h2>
           <p>Draft. The board lies down and runs to the horizon.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="whirl" data-place="bottom-right" aria-labelledby="h-whirl">
+      <section class="chapter" data-chapter="whirl" aria-labelledby="h-whirl">
         <div class="card">
           <h2 id="h-whirl">Whirl</h2>
           <p>Draft. The squares are drawn down into a whirlpool, and warm.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="dazzle" data-place="middle-left" aria-labelledby="h-dazzle">
-        <div class="card">
-          <h2 id="h-dazzle">Dazzle</h2>
-          <p>Draft. The board answers itself until it shimmers.</p>
-        </div>
-      </section>
-      <section class="chapter" data-chapter="crossing" data-place="top-right" aria-labelledby="h-crossing">
-        <div class="card">
-          <h2 id="h-crossing">Crossing</h2>
-          <p>Draft. One board glides over another, each in its own colour.</p>
-        </div>
-      </section>
-      <section class="chapter" data-chapter="conveyor" data-place="bottom-left" aria-labelledby="h-conveyor">
+      <section class="chapter" data-chapter="conveyor" aria-labelledby="h-conveyor">
         <div class="card">
           <h2 id="h-conveyor">Conveyor</h2>
           <p>Draft. The cells are carried away, changing as they go.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="orbit" data-place="top-left" aria-labelledby="h-orbit">
+      <section class="chapter" data-chapter="orbit" aria-labelledby="h-orbit">
         <div class="card">
           <h2 id="h-orbit">Orbit</h2>
           <p>Draft. A wave sweeps through the screen.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="shade" data-place="bottom-right" aria-labelledby="h-shade">
+      <section class="chapter" data-chapter="shade" aria-labelledby="h-shade">
         <div class="card">
           <h2 id="h-shade">Shade</h2>
           <p>Draft. The screen remembers a solid, and draws it in dots.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="skin" data-place="top-right" aria-labelledby="h-skin">
+      <section class="chapter" data-chapter="skin" aria-labelledby="h-skin">
         <div class="card">
           <h2 id="h-skin">Skin</h2>
           <p>Draft. The dots leave the page and lie on the ring.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="slice" data-place="bottom-left" aria-labelledby="h-slice">
+      <section class="chapter" data-chapter="slice" aria-labelledby="h-slice">
         <div class="card">
           <h2 id="h-slice">Slice</h2>
           <p>Draft. Seen end on, the ring is only rings.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="turn" data-place="top-left" aria-labelledby="h-turn">
+      <section class="chapter" data-chapter="turn" aria-labelledby="h-turn">
         <div class="card">
           <h2 id="h-turn">Turn</h2>
           <p>Draft. The fall inward, and the first colour.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="kaleido" data-place="bottom-right" aria-labelledby="h-kaleido">
+      <section class="chapter" data-chapter="kaleido" aria-labelledby="h-kaleido">
         <div class="card">
           <h2 id="h-kaleido">Kaleido</h2>
           <p>Draft. Six mirrors, one tunnel.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="drift" data-place="middle-left" aria-labelledby="h-drift">
+      <section class="chapter" data-chapter="drift" aria-labelledby="h-drift">
         <div class="card">
           <h2 id="h-drift">Drift</h2>
           <p>Draft. The wave lets go; the fall begins to turn.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="coil" data-place="top-right" aria-labelledby="h-coil">
+      <section class="chapter" data-chapter="coil" aria-labelledby="h-coil">
         <div class="card">
           <h2 id="h-coil">Coil</h2>
           <p>Draft. The turning closes into a board.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="lagoon" data-place="bottom-left" aria-labelledby="h-lagoon">
+      <section class="chapter" data-chapter="lagoon" aria-labelledby="h-lagoon">
         <div class="card">
           <h2 id="h-lagoon">Lagoon</h2>
           <p>Draft. The spiral board, under water.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="spiral" data-place="top-left" aria-labelledby="h-spiral">
+      <section class="chapter" data-chapter="spiral" aria-labelledby="h-spiral">
         <div class="card">
           <h2 id="h-spiral">Spiral</h2>
           <p>Draft. Only the turn is left.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="vortex" data-place="bottom-right" aria-labelledby="h-vortex">
+      <section class="chapter" data-chapter="vortex" aria-labelledby="h-vortex">
         <div class="card">
           <h2 id="h-vortex">Vortex</h2>
           <p>Draft. The arms wind tight, and burn green.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="prism" data-place="top-right" aria-labelledby="h-prism">
+      <section class="chapter" data-chapter="prism" aria-labelledby="h-prism">
         <div class="card">
           <h2 id="h-prism">Prism</h2>
           <p>Draft. The fall unwinds into a figure with corners.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="bloom" data-place="bottom-left" aria-labelledby="h-bloom">
+      <section class="chapter" data-chapter="bloom" aria-labelledby="h-bloom">
         <div class="card">
           <h2 id="h-bloom">Bloom</h2>
           <p>Draft. The corners open into petals.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="echo" data-place="middle-left" aria-labelledby="h-echo">
+      <section class="chapter" data-chapter="echo" aria-labelledby="h-echo">
         <div class="card">
           <h2 id="h-echo">Echo</h2>
           <p>Draft. The figure answers itself, a beat apart.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="tide" data-place="top-right" aria-labelledby="h-tide">
+      <section class="chapter" data-chapter="tide" aria-labelledby="h-tide">
         <div class="card">
           <h2 id="h-tide">Tide</h2>
           <p>Draft. The beat runs on under moving water.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="moire" data-place="middle-left" aria-labelledby="h-moire">
+      <section class="chapter" data-chapter="moire" aria-labelledby="h-moire">
         <div class="card">
           <h2 id="h-moire">Moire</h2>
           <p>Draft. The triangles slide over themselves and the fringes travel.</p>
         </div>
       </section>
-      <section class="chapter" data-chapter="rest" data-place="bottom-left" aria-labelledby="h-rest">
+      <section class="chapter" data-chapter="rest" aria-labelledby="h-rest">
         <div class="card">
           <h2 id="h-rest">Rest</h2>
           <p>Draft. Back to the rings, changed.</p>
         </div>
       </section>
     </main>
+    <footer class="credits">
+      <p>After <cite>Intrinsic Gravity</cite> by Still (pixtur, djh0ffman)</p>
+      <p>Made by Chris Neale</p>
+    </footer>
     <p class="announce" aria-live="polite"></p>
     <script type="module" src="/src/main.ts"></script>
   </body>

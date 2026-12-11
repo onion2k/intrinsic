@@ -26,9 +26,11 @@ body {
   display: none;
 }
 
+/* Beneath everything else on the page: the header comes before it, and is drawn over it. */
 .has-stage #stage {
   display: block;
   position: fixed;
+  z-index: -1;
   top: 0;
   left: 0;
   width: calc(100% - var(--rail-width));
@@ -222,6 +224,92 @@ a:focus-visible {
 .rail button:focus-visible {
   outline: var(--focus) solid var(--ink);
   outline-offset: calc(-1 * var(--focus));
+}
+
+/*
+ * The site's title and its credits. Over the stage they are two bands, fixed and tilted, black
+ * with a white rule along each edge (chosen from the mocks, 2026-12-11), between the canvas and
+ * the rail: each stops at the rail, and is tilted about its middle, held down by half its rise
+ * (tan 4 degrees is 0.07: 3.5vw either side) so neither end leaves the screen. Without the stage
+ * they are the page's plain head and foot.
+ */
+.masthead,
+.credits {
+  padding: var(--space-s) var(--space-m);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-s) var(--space-m);
+}
+
+.masthead h1 {
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.masthead p,
+.credits p {
+  font-size: 0.875rem;
+}
+
+.masthead p {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-m);
+}
+
+.credits p + p {
+  margin-top: 0;
+}
+
+.has-stage .masthead,
+.has-stage .credits {
+  position: fixed;
+  left: -4vw;
+  right: var(--rail-width);
+  padding-left: calc(4vw + var(--space-m));
+  border-block: var(--band-rule) solid var(--ink);
+  transform: rotate(var(--band-tilt));
+}
+
+.has-stage .masthead {
+  top: calc(var(--space-s) + 3.5vw);
+}
+
+.has-stage .credits {
+  bottom: calc(var(--space-s) + 3.5vw);
+}
+
+/* A phone: the title alone at the top, and the credits a line each at the foot. */
+@media (max-width: 40rem) {
+  .has-stage .masthead p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .has-stage .credits {
+    flex-direction: column;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

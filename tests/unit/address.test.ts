@@ -21,6 +21,14 @@ describe("address", () => {
     expect(parseAddress("#tur%256E", ids)).toBeNull();
   });
 
+  it("opens a retired id at the chapter it names, and nothing odd through the table", () => {
+    const retired = { old: "turn" };
+    expect(parseAddress("#old", ids, retired)).toBe(2);
+    expect(parseAddress("#turn", ids, retired)).toBe(2);
+    for (const h of ["#__proto__", "#constructor", "#toString", "#nope"]) expect(parseAddress(h, ids, retired), h).toBeNull();
+    expect(parseAddress("#gone", ids, { gone: "nowhere" }), "a retired id naming no chapter").toBeNull();
+  });
+
   it("formats an id as a hash", () => {
     expect(formatAddress("turn")).toBe("#turn");
   });

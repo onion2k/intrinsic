@@ -7,22 +7,21 @@ how it is changed.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
-<!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses, the second act, and the torus; 2026-12-11 for the overnight work (free scrolling, eight chapters, tones, moving words), then the tiles, colour in the drawing and the window. -->
+<!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses, the second act, and the torus; 2026-12-11 for the overnight work (free scrolling, eight chapters, tones, moving words), then the tiles, colour in the drawing and the window; then free scrolling by default, two chapters fewer, the window as the only words, and the header and footer. -->
 
-The reader's wheel, keys and swipes move a playhead along a timeline
-counted in beats, one chapter to a move (or scrubbed freely, then settled); the page never
-scrolls. The twenty-six chapters are one figure, posed twenty-six ways, each a step or two from its
+The reader's wheel and swipes scrub a playhead along a timeline counted in beats, settling on
+the nearest chapter (or, asked, move it a chapter at a time, as keys and the rail always do);
+the page never scrolls. The twenty-four chapters are one figure, posed twenty-four ways, each a step or two from its
 neighbours: orbit's halftone draws a torus, lies on it and sees it end on as
 rings (shade, skin, slice) before the tunnel of turn, which comes home to the
 rings of rest through a second act (drift, coil, spiral, prism, echo). Lattice's rows slide
 (shift) and bend into arcs printed out of register (weave); the board lies down (floor), whirls
-(whirl), dazzles (dazzle), glides over itself (crossing) and is carried off as a screen of cells
-(conveyor) before orbit; kaleido, lagoon, vortex, bloom and tide each follow a chapter with a
+(whirl) and is carried off as a screen of cells (conveyor) before orbit; kaleido, lagoon, vortex, bloom and tide each follow a chapter with a
 fold, a ripple or a whirlpool of it, and moire's triangles slide over themselves before rest. A hand-off
-moves the pose one parameter at a time in one drawing, and each chapter's words are drawn
-inside it, in a place of their own, carried to the next place through the hand-off; on arrival
-the heading fills the screen, the picture seen only through its letters (the window), for two
-seconds. The first two chapters are black and white, their colour only the red, green and blue
+moves the pose one parameter at a time in one drawing. The picture's only words are the window:
+on arrival the chapter's heading fills the screen, the picture seen only through its letters,
+each edged and lined, for two seconds. Over the stage two angled bands carry the site's title
+and its credits. The first two chapters are black and white, their colour only the red, green and blue
 pulling apart (aberration); eleven later ones name a tone: a paper, three inks the figure chooses
 between by row, cell, band half or board, and an edge colour for borders. On black the inks add;
 on white (press) they print over each other out of register.
@@ -57,11 +56,11 @@ Nothing writes a baseline yet: there are none.
   hold) and one per adjacent pair (a hand-off), draws the one that applies into
   one target, then `shaders/compose.frag` does paper and ink, the RGB split and
   the grain. `src/gl/sources.ts` joins a program's text: the prelude, the scenes
-  it uses and a generated `main()` (`shaders/hold.glsl`, or `shaders/handoff.glsl`,
-  which melts the words). `src/gl/words.ts` rasterises each section's words into a
-  texture per chapter (glyphs red, a blurred halo green, mips for the melt), each block in
-  its section's `data-place` (`placeBlock()`); a hand-off carries the words by `driftBetween()`. A
-  WebGPU renderer would meet the same `Renderer` interface.
+  it uses and a generated `main()` (`shaders/hold.glsl`, which opens the window, or
+  `shaders/handoff.glsl`, which draws no words). `src/gl/words.ts` rasterises each section's
+  heading into a texture per chapter, as large as the stage takes (the letters blue, the
+  line round them red, the line's wider edge green). A WebGPU renderer would meet the same
+  `Renderer` interface.
 - **The figure and the poses:** `figure(p, Pose, Side)` in
   `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is twenty-six numbers
   (`shape`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `swell`, `flow`,
@@ -86,16 +85,15 @@ Nothing writes a baseline yet: there are none.
   Side s)` = `figure(p, POSE, s)` (above 0 is ink, in frame units; the words bend nothing),
   no `main()`. The field library (`fStripes`, `fCheck`, `fDisc`, `fXor`, `fHalftone`,
   `bound`, `fill`) is in the prelude. Registered in `src/scenes/index.ts` by scene
-  id (`rings`, `grid`, `floor`, `whirl`, `dazzle`, `orbit`, `shade`, `skin`, `slice`, `tunnel`,
-  `kaleido`, `drift`, `coil`, `lagoon`, `spiral`, `vortex`, `prism`, `bloom`, `echo`, `tide`);
+  id (`rings`, `grid`, `shift`, `weave`, `floor`, `whirl`, `conveyor`, `orbit`, `shade`, `skin`, `slice`, `tunnel`,
+  `kaleido`, `drift`, `coil`, `lagoon`, `spiral`, `vortex`, `prism`, `bloom`, `echo`, `tide`, `moire`);
   `rings`, `grid` and `tunnel` are not their chapters' ids.
 - **Hand-offs:** `src/scenes/handoffs/<from>-<to>.glsl`, registered in
   `src/scenes/handoffs/index.ts` as `"from>to"` (scene ids). Each defines
   `handoff(p, Side a, Side b, t)`: pose A, then one `P.<param> = mix(A.<param>,
-  B.<param>, ramp(t, from, to))` per slice; and `stage(p, t)`, 0..1 through it at a
-  pixel (the words' melt). `validateTimeline()` refuses an adjacent pair with none.
-- **The page:** `index.html` (one `section[data-chapter]` per chapter, the
-  `.announce` live region) and `src/styles/`. `src/main.ts` wires everything:
+  B.<param>, ramp(t, from, to))` per slice. `validateTimeline()` refuses an adjacent pair with none.
+- **The page:** `index.html` (the header and footer, one `section[data-chapter]` per chapter,
+  the `.announce` live region) and `src/styles/`. `src/main.ts` wires everything:
   input listeners, the rail (`nav.rail`), the live region, the hash, `has-stage`.
   It holds no logic.
 - **Content:** the film is `src/content/timeline.ts`. Tokens are in
@@ -116,7 +114,7 @@ Nothing writes a baseline yet: there are none.
 - **Something the user sees, a new scene:** a pose one or two parameters from its
   neighbours. Copy `src/scenes/grid.frag`, set its `Pose`, register it in
   `src/scenes/index.ts` and `poses.ts` (the same numbers), name it from a chapter in
-  `src/content/timeline.ts` (with its `aberration`, and a `tone` if it has colour), add the chapter's section, with a `data-place` unlike its neighbours', to
+  `src/content/timeline.ts` (with its `aberration`, and a `tone` if it has colour), add the chapter's section to
   `index.html`, and write the hand-offs into and out of it.
 - **A new hand-off:** copy `src/scenes/handoffs/rings-grid.glsl`: pose slices, one
   parameter at a time, so the ends are exactly the chapters' own pictures. Say them in
@@ -141,8 +139,8 @@ Nothing writes a baseline yet: there are none.
 `window.__intrinsic` (`src/test-api.ts`, built in `main.ts`). Open `/?test`
 to start paused. It offers:
 
-- `setScrollFree(on)`: the wheel and swipes scrub (as the toggle at the rail's foot, or
-  `?scroll=free`), or move a chapter at a time.
+- `setScrollFree(on)`: the wheel and swipes scrub (the default), or move a chapter at a time
+  (as the toggle at the rail's foot, or `?scroll=chapters`).
 - `seek(position)`, `step(n, draw = true)` (n fixed steps, then one draw, waited for, so
   nothing is left queued for the next test; `false` for state alone), `pause()`, `play()`,
   `beginMove()` (the move clock starts now, as a real move's does: call it where a test plays a
@@ -156,8 +154,9 @@ to start paused. It offers:
   aberration, beatPhase, window (0..1, opened by an arrival, closed by anything else; never
   for a seek or a held frame, so a test of a picture is not masked).
 - `measure(opts)` and `measureRect(rect, opts)` draw and measure at once, with `values` for
-  the sampled points (`{ output: true }` for the screen, as above); `wordsRect(id)`, a chapter's text block in CSS pixels.
-- `setWords(on)`, `setGlyphs(on)` (the halo and bend without the glyphs),
+  the sampled points (`{ output: true }` for the screen, as above; `{ grid: n }` for n by n
+  points, where a line is thin); `lettersRect(id)`, a chapter's window letters in CSS pixels.
+- `setWords(on)`, `setBorder(on)` (the window's letters without their line and edge),
   `rebuildWords()` (lay out again from the page).
 - `chapterStart(id)`, `holdPosition(id)`, `chapters` and `scenes` (ids, in order).
 
@@ -171,15 +170,15 @@ For anything new, check what it does:
 - **the timeline:** the first chapter at 0, the last chapter (it has no
   next, so it has no hand-off), and positions past either end; reordering
   chapters is refused by name until the new pair has a hand-off
-- **input while travelling:** by chapters, wheel, keys, swipes and rail clicks are ignored
-  until the film rests, and wheel momentum for 200 ms after. One gesture, one chapter.
-  Scrolling freely, the wheel (`SCRUB_WHEEL_PX` a chapter) and a swipe (a screen's height)
-  scrub at once, stopping a move where it is; 0.4 s quiet, the film settles on the nearest
+- **input while travelling:** by chapters (`?scroll=chapters`, or the toggle), wheel, keys,
+  swipes and rail clicks are ignored until the film rests, and wheel momentum for 200 ms after.
+  One gesture, one chapter. Scrolling freely, the default, the wheel (`SCRUB_WHEEL_PX`, 800, a
+  chapter) and a swipe (`SCRUB_SWIPE_SCREENS`, two screens' height) scrub at once, stopping a move where it is; 0.4 s quiet, the film settles on the nearest
   hold, and until then counts as travelling. Reduced motion moves by chapters either way
 - **the ends:** nothing moves back from the first hold or forward from the
   last; Home and End go to them
 - **a hand-off:** one program draws the figure at the pose between the two
-  chapters', one parameter changing at a time, the words melted by `stage`;
+  chapters', one parameter changing at a time, and no words;
   aberration interpolated. Moving backwards plays it in reverse (t from 1 to 0); a
   jump of several chapters plays each hand-off in turn; reduced motion draws none
 - **position is in chapters; the move is the hand-off:** t is the position's
@@ -187,12 +186,13 @@ For anything new, check what it does:
 - **scene time is the clock:** a scene runs on the ambient clock alone, never on
   the position: the same picture at the same clock wherever the playhead is
 - **chapter ids are public addresses:** `#<id>` is set on arrival; an id once
-  given out is kept. A hash from outside is untrusted: looked up in the ids
-  (`address.ts`); unknown or malformed opens the first chapter
+  given out is kept: a dropped chapter's id is `retired` in the timeline, naming the chapter it
+  now opens (dazzle and crossing open conveyor). A hash from outside is untrusted: looked up
+  in the ids, then the retired ones (`address.ts`); unknown or malformed opens the first chapter
 - **reduced motion:** every move cuts to the next hold, the clock is frozen, no; no window
   beat pulse; the steady aberration stays
-- **no script, or no WebGL2:** no stage, rail or input; the cards stand alone
-  and the document scrolls natively
+- **no script, or no WebGL2:** no stage, rail or input; the header, the cards and the footer
+  stand alone and the document scrolls natively
 - **the context lost and restored:** `build()` makes every program and word
   texture again
 - **a shader:** a flat field, so every `fwidth` has a floor (`tests/unit/shaders.test.ts`)
@@ -200,9 +200,11 @@ For anything new, check what it does:
   opening), whole for 1.2 s and gone by 2 s; closed by a seek, a scrub or a move setting off; never
   in a hand-off (its program has none) or a frame a test holds. A heading the stage cannot fit is
   held to 0.9 of its width and 0.4 of its height (`windowSize()`)
-- **the words:** chapter ids equal in the timeline and `index.html`, same order;
-  the picture reads its words from the page; none under the rail, down to 320px; each
-  in its place (`data-place`, an unknown one refused by name), never its neighbour's
+- **the words:** chapter ids equal in the timeline and `index.html`, same order; the picture
+  reads each heading from the page and draws it only as the window: once it closes, and in
+  every hand-off, the picture with words is the picture without
+- **the header and footer:** fixed and tilted over the stage, beneath the rail and the toggle;
+  at every width, down to 320px, they cover no rail button, the toggle or a window's letters
 - **saved:** nothing. **scale:** 2× pixel ratio (capped). **phone:** 320px, 200% zoom, a slower GPU
 
 ## Gates
@@ -231,18 +233,18 @@ failure names the seed and action (replay: `npx playwright test fuzz.spec.ts -g
 "seed 3"`). A seed in which a kind of action never ran fails.
 
 **Criteria's thresholds** (the wheel's 60 px, the swipe's 40 px, chroma 0.02
-and 0.2, colour within 6 px of an edge, the 35% ink in the text block, the glyph
-share of 1%) live in `tests/e2e/stage.spec.ts` and `gesture.ts`, each with its
+and 0.2, colour within 6 px of an edge, the letters' border over 3% of their box and most of
+it white) live in `tests/e2e/stage.spec.ts` and `gesture.ts`, each with its
 reason beside it. The pass is `npm run check` green.
 
 **Hand-offs** (`stage.spec.ts`, "hand-offs criterion N"): 1 the ends equal the
-chapters' own pictures (under 1% of points differ); 5 the glyphs at t = 0.5 differ
-from each chapter's by over 1%; 2 no pop, measured as the hand-off's jump between
+chapters' own pictures (under 1% of points differ); 2 no pop, measured as the hand-off's jump between
 frames less the larger jump of the plain scenes at the same moments (the excess).
-At film speed (stepping film time at 1×) it never exceeds `M1` (0.28: the polished
-most is 0.266, a hard cut at t = 0.5 gives at least 0.30, but for shade>skin, held by its M). Through a real move
-(`go(1)`, `step(1)`) it stays under `M`, one per hand-off, midway between its polished
-most and a hard cut's (one M cannot: vortex>prism's polished 0.309 is above shade>skin's cut, 0.160). The move's landing frame is left out: it opens the window.
+At film speed (stepping film time at 1×, desk and phone) it stays under `M1`, and through a real
+move (`go(1)`, `step(1)`, desk) under `M`: each one per hand-off, midway between that pair's
+polished most and a hard cut's at t = 0.5 (one limit cannot: weave>floor's polished 0.297 is
+above conveyor>orbit's cut, 0.234). A pair's figure moves by some hundredths with the clock its
+move starts on, so a change to any move's length can move the others': calibrate again, all pairs. The move's landing frame is left out: it opens the window.
 That check is desk only: phone is held by M1. A move that sweeps fine chequers fast reads as a cut: slow it (more beats, a wider slice) rather than widen its M. One that mixes two measures of very different reach (the board's ten bands, the arcs' one) streams bands however slow it is: give the smaller the larger's whole count (the arcs do). One change at a time is `tests/unit/handoffs.test.ts`.
 The plan's criterion 3 (a blend, not a cut) is gone: with neighbours this close it
 holds nothing the pop checks do not. Figures and dates: beside the constants.
@@ -258,9 +260,9 @@ holds nothing the pop checks do not. Figures and dates: beside the constants.
 - No real trackpad momentum (the lockout is tested with synthetic bursts) or
   touch device (swipes are synthetic TouchEvents).
 - No mutation tool: the hand check (put the bug back, see the test fail) stands in.
-- No contrast check on the page as drawn: the words are in the canvas. The words' colours are
-  held at 7:1 on every tone's paper as tokens, but the grain, the RGB split and the halo's blur over
-  a picture are not measured.
+- No contrast check on the page as drawn: the window's letters are in the canvas. The words'
+  colours are held at 7:1 on every tone's paper as tokens, and the header and footer are
+  `--ink` on `--paper`, but the grain and the RGB split over a picture are not measured.
 - No preflight or polish run. The typeface is a system stack standing in; the
   words are drafts, for the author.
 - The films are judged by eye (`test-results/look/film-*.mp4`): a warp or a

@@ -20,11 +20,9 @@ export const timeline: Timeline = {
     { id: "arrival", scene: "rings", handoffBeats: 8, local: 0.375, aberration: 0 },
     { id: "lattice", scene: "grid", handoffBeats: 8, local: 0.375, aberration: 0 },
     { id: "shift", scene: "shift", handoffBeats: 14, local: 0.375, aberration: 0.1, tone: "signal" },
-    { id: "weave", scene: "weave", handoffBeats: 16, local: 0.375, aberration: 0.15, tone: "press" },
-    { id: "floor", scene: "floor", handoffBeats: 16, local: 0.375, aberration: 0.1 },
+    { id: "weave", scene: "weave", handoffBeats: 20, local: 0.375, aberration: 0.15, tone: "press" },
+    { id: "floor", scene: "floor", handoffBeats: 20, local: 0.375, aberration: 0.1 },
     { id: "whirl", scene: "whirl", handoffBeats: 14, local: 0.375, aberration: 0.2, tone: "ember" },
-    { id: "dazzle", scene: "dazzle", handoffBeats: 10, local: 0.375, aberration: 0.15 },
-    { id: "crossing", scene: "crossing", handoffBeats: 12, local: 0.375, aberration: 0.2, tone: "cross" },
     { id: "conveyor", scene: "conveyor", handoffBeats: 12, local: 0.375, aberration: 0.2, tone: "spectrum" },
     { id: "orbit", scene: "orbit", handoffBeats: 8, local: 0.375, aberration: 0.25 },
     { id: "shade", scene: "shade", handoffBeats: 8, local: 0.375, aberration: 0.25 },
@@ -44,4 +42,7 @@ export const timeline: Timeline = {
     { id: "moire", scene: "moire", handoffBeats: 10, local: 0.375, aberration: 0.4 },
     { id: "rest", scene: "rings", handoffBeats: 8, local: 0.5, aberration: 0.4 },
   ],
+  // Chapters dropped (the user, 2026-12-11) whose ids had been given out as addresses: each
+  // opens the chapter that now stands where it stood.
+  retired: { dazzle: "conveyor", crossing: "conveyor" },
 };

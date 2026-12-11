@@ -1,10 +1,6 @@
 // echo > tide: a ripple comes over the beating triangles. Each slice is the only thing changing while it runs, so each
 // end is exactly its chapter's own picture. The table is in src/scenes/poses.ts, held equal by a test.
 
-float stage(vec2 p, float t) {
-  return ramp(t, 0.2, 0.8);
-}
-
 float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_ECHO;
   Pose B = POSE_TIDE;

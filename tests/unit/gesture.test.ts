@@ -117,9 +117,14 @@ describe("free scrolling", () => {
     expect(wheelScrub(-SCRUB_WHEEL_PX / 2)).toBe(-0.5);
     expect(wheelScrub(0)).toBe(0);
   });
-  it("turns a swipe up the screen into chapters forward, a screen's height to one", () => {
-    expect(swipeScrub(800, 400, 800)).toBe(0.5);
-    expect(swipeScrub(100, 300, 800)).toBe(-0.25);
+  // Half the speed it was (the user, 2026-12-11): 800 px of wheel a chapter, two screens of swipe.
+  it("takes 800 px of wheel for a chapter", () => {
+    expect(wheelScrub(800)).toBe(1);
+    expect(wheelScrub(400)).toBe(0.5);
+  });
+  it("turns a swipe up the screen into chapters forward, two screens' height to one", () => {
+    expect(swipeScrub(800, 400, 800)).toBe(0.25);
+    expect(swipeScrub(100, 300, 800)).toBe(-0.125);
     expect(Number.isFinite(swipeScrub(10, 0, 0)), "a screen of no height moves a finite amount").toBe(true);
   });
 });

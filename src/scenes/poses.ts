@@ -18,8 +18,6 @@ export const poses: Readonly<Record<string, Pose>> = {
   floor: { shape: 1, cross: 0.5, rounding: 0, tone: 0, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 0, solid: 0, skin: 0, tilt: 0, persp: 1, twirl: 0, wobble: 0, kaleido: 0, inks: 0, inkBy: 0, border: 0, slide: 0, travel: 0, morph: 0, arcs: 0, glide: 0 },
   // the board wound into a whirlpool about its centre
   whirl: { shape: 1, cross: 0.5, rounding: 0, tone: 0, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 0, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 1, wobble: 0, kaleido: 0, inks: 1, inkBy: 1, border: 0, slide: 0, travel: 0, morph: 0, arcs: 0, glide: 0 },
-  // the board crossed with its own squares again, a little denser: a dazzle
-  dazzle: { shape: 1, cross: 0.5, rounding: 0, tone: 0, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 1, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 0, wobble: 0, kaleido: 0, inks: 0, inkBy: 0, border: 0, slide: 0, travel: 0, morph: 0, arcs: 0, glide: 0 },
   // the cells made dots, sized by a wave sweeping across the screen
   orbit: { shape: 1, cross: 0.5, rounding: 1, tone: 1, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 0, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 0, wobble: 0, kaleido: 0, inks: 0, inkBy: 0, border: 0, slide: 0, travel: 0, morph: 0, arcs: 0, glide: 0 },
   // orbit's screen, the dots drawing a lit torus in place of the wave
@@ -54,8 +52,6 @@ export const poses: Readonly<Record<string, Pose>> = {
   shift: { shape: 1, cross: 0.5, rounding: 0, tone: 0, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 0, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 0, wobble: 0, kaleido: 0, inks: 1, inkBy: 0, border: 0, slide: 1, travel: 0, morph: 0, arcs: 0, glide: 0 },
   // the sliding rows bent into quarter arcs, winding from tile to tile, printed out of register
   weave: { shape: 1, cross: 0, rounding: 0, tone: 0, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 0, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 0, wobble: 0, kaleido: 0, inks: 1, inkBy: 0, border: 0, slide: 1, travel: 0, morph: 0, arcs: 1, glide: 0 },
-  // the dazzle with its second board gliding to and fro across the first, each in its own ink
-  crossing: { shape: 1, cross: 0.5, rounding: 0, tone: 0, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 1, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 0, wobble: 0, kaleido: 0, inks: 1, inkBy: 3, border: 0, slide: 0, travel: 0, morph: 0, arcs: 0, glide: 1 },
   // a screen of square cells carried on the diagonal, each cell rounding and squaring as a wave passes
   conveyor: { shape: 1, cross: 0.5, rounding: 0, tone: 1, polar: 0, scale: 8, aspect: 24, swell: 1, flow: 0, spiral: 0, echo: 0, solid: 0, skin: 0, tilt: 0, persp: 0, twirl: 0, wobble: 0, kaleido: 0, inks: 1, inkBy: 1, border: 0, slide: 0, travel: 1, morph: 1, arcs: 0, glide: 0 },
   // the beating triangles, the second set gliding over the first: a moire that travels
@@ -85,11 +81,11 @@ export const slices: Readonly<Record<string, readonly Slice[]>> = {
     { param: "inks", from: 0.41, to: 0.47 },
     { param: "twirl", from: 0.47, to: 1 },
   ],
-  "whirl>dazzle": [
-    { param: "twirl", from: 0, to: 0.5 },
-    { param: "inks", from: 0.5, to: 0.58 },
-    { param: "inkBy", from: 0.58, to: 0.6 },
-    { param: "echo", from: 0.6, to: 1 },
+  "whirl>conveyor": [
+    { param: "twirl", from: 0, to: 0.45 },
+    { param: "tone", from: 0.45, to: 0.65 },
+    { param: "travel", from: 0.65, to: 0.8 },
+    { param: "morph", from: 0.8, to: 1 },
   ],
   "orbit>shade": [{ param: "solid", from: 0, to: 1 }],
   "shade>skin": [{ param: "skin", from: 0, to: 1 }],
@@ -171,19 +167,6 @@ export const slices: Readonly<Record<string, readonly Slice[]>> = {
     { param: "slide", from: 0.48, to: 0.56 },
     { param: "inks", from: 0.56, to: 0.62 },
     { param: "persp", from: 0.62, to: 1 },
-  ],
-  "dazzle>crossing": [
-    { param: "inkBy", from: 0, to: 0.05 },
-    { param: "glide", from: 0.05, to: 0.5 },
-    { param: "inks", from: 0.5, to: 1 },
-  ],
-  "crossing>conveyor": [
-    { param: "glide", from: 0, to: 0.15 },
-    { param: "echo", from: 0.15, to: 0.4 },
-    { param: "inkBy", from: 0.4, to: 0.45 },
-    { param: "tone", from: 0.45, to: 0.65 },
-    { param: "travel", from: 0.65, to: 0.8 },
-    { param: "morph", from: 0.8, to: 1 },
   ],
   "conveyor>orbit": [
     { param: "morph", from: 0, to: 0.3 },

@@ -58,11 +58,6 @@
   --tone-press-ink2: #ff1fa8;
   --tone-press-ink3: #ffe100;
   --tone-press-edge: #000000;
-  --tone-cross-paper: #000000;
-  --tone-cross-ink: #ff2440;
-  --tone-cross-ink2: #ff2440;
-  --tone-cross-ink3: #2a5bff;
-  --tone-cross-edge: #ffffff;
   --tone-spectrum-paper: #000000;
   --tone-spectrum-ink: #ff00aa;
   --tone-spectrum-ink2: #ff3000;
@@ -87,6 +82,9 @@
   /* The chapter rail's width. The stage ends where the rail begins, so no
      word is ever laid out under it. 44px is the smallest target WCAG AAA allows. */
   --rail-width: 44px;
+  /* The header's and footer's bands over the stage: their tilt, and the rules along their edges. */
+  --band-tilt: -4deg;
+  --band-rule: 3px;
   /* How much scroll each chapter takes: the length of the film on the page. */
   --chapter-length: 220vh;
 }

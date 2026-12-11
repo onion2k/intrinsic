@@ -62,10 +62,11 @@ const draw = () => {
   });
 };
 
-// How the wheel and swipes move the film: a chapter at a time, or scrubbed freely. The address
-// may ask for free (`?scroll=free`); the toggle at the foot of the rail changes it. Nothing is
-// saved. Under reduced motion every move is a chapter's, whichever is chosen.
-let scrollFree = params.get("scroll") === "free";
+// How the wheel and swipes move the film: scrubbed freely (the default, since 2026-12-11), or a
+// chapter at a time. The address may ask for chapters (`?scroll=chapters`; `?scroll=free` is
+// still read, as the default); the toggle at the foot of the rail changes it. Nothing is saved.
+// Under reduced motion every move is a chapter's, whichever is chosen.
+let scrollFree = params.get("scroll") !== "chapters";
 const scrubbing = () => scrollFree && !motionQuery.matches;
 
 let paused = testing;
@@ -250,12 +251,12 @@ if (renderer) {
 
   // A hash from outside names a chapter, or nothing.
   addEventListener("hashchange", () => {
-    const index = parseAddress(location.hash, ids);
+    const index = parseAddress(location.hash, ids, timeline.retired);
     if (index === null) return;
     director.goTo(index);
     moved();
   });
-  const start = parseAddress(location.hash, ids);
+  const start = parseAddress(location.hash, ids, timeline.retired);
   if (start !== null) director.seek(rests[start]!);
 }
 
@@ -345,11 +346,11 @@ const api: TestApi = {
     renderer?.setWords(on);
     draw();
   },
-  setGlyphs: (on) => {
-    renderer?.setGlyphs(on);
+  setBorder: (on) => {
+    renderer?.setBorder(on);
     draw();
   },
-  wordsRect: (id) => renderer!.wordsRect(chapterIndex(id)),
+  lettersRect: (id) => renderer!.lettersRect(chapterIndex(id)),
   measureRect: (rect, options) => {
     if (!renderer) return null;
     draw();

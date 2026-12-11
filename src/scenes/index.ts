@@ -7,8 +7,6 @@
 import bloom from "./bloom.frag?raw";
 import coil from "./coil.frag?raw";
 import conveyor from "./conveyor.frag?raw";
-import crossing from "./crossing.frag?raw";
-import dazzle from "./dazzle.frag?raw";
 import drift from "./drift.frag?raw";
 import echo from "./echo.frag?raw";
 import floor from "./floor.frag?raw";
@@ -30,5 +28,5 @@ import vortex from "./vortex.frag?raw";
 import weave from "./weave.frag?raw";
 import whirl from "./whirl.frag?raw";
 
-export const scenes: Readonly<Record<string, string>> = { rings, grid, shift, weave, floor, whirl, dazzle, crossing, conveyor, orbit, shade, skin, slice, tunnel, kaleido, drift, coil, lagoon, spiral, vortex, prism, bloom, echo, tide, moire };
+export const scenes: Readonly<Record<string, string>> = { rings, grid, shift, weave, floor, whirl, conveyor, orbit, shade, skin, slice, tunnel, kaleido, drift, coil, lagoon, spiral, vortex, prism, bloom, echo, tide, moire };
 export const sceneIds = Object.keys(scenes);
