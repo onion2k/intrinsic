@@ -66,8 +66,8 @@ export type Slice = { param: PoseField; from: number; to: number };
  */
 export const slices: Readonly<Record<string, readonly Slice[]>> = {
   "rings>grid": [
-    { param: "shape", from: 0.3, to: 0.65 },
-    { param: "cross", from: 0.65, to: 1 },
+    { param: "shape", from: 0, to: 0.5 },
+    { param: "cross", from: 0.5, to: 1 },
   ],
   "grid>floor": [{ param: "persp", from: 0, to: 1 }],
   "floor>whirl": [
@@ -105,8 +105,8 @@ export const slices: Readonly<Record<string, readonly Slice[]>> = {
   "tunnel>kaleido": [{ param: "kaleido", from: 0, to: 1 }],
   "kaleido>drift": [
     { param: "kaleido", from: 0, to: 0.3 },
-    { param: "tone", from: 0.3, to: 0.55 },
-    { param: "spiral", from: 0.57, to: 1 },
+    { param: "tone", from: 0.3, to: 0.5 },
+    { param: "spiral", from: 0.5, to: 1 },
   ],
   "drift>coil": [{ param: "rounding", from: 0, to: 1 }],
   "coil>lagoon": [{ param: "wobble", from: 0, to: 1 }],
@@ -131,6 +131,6 @@ export const slices: Readonly<Record<string, readonly Slice[]>> = {
   "tide>rings": [
     { param: "wobble", from: 0, to: 0.3 },
     { param: "echo", from: 0.3, to: 0.6 },
-    { param: "shape", from: 0.6, to: 0.85 },
+    { param: "shape", from: 0.6, to: 1 },
   ],
 };

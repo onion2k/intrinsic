@@ -10,8 +10,8 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose B = POSE_DRIFT;
   Pose P = A;
   P.kaleido = mix(A.kaleido, B.kaleido, ramp(t, 0.0, 0.3));
-  P.tone = mix(A.tone, B.tone, ramp(t, 0.3, 0.55));
-  P.spiral = mix(A.spiral, B.spiral, ramp(t, 0.57, 1.0));
+  P.tone = mix(A.tone, B.tone, ramp(t, 0.3, 0.5));
+  P.spiral = mix(A.spiral, B.spiral, ramp(t, 0.5, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0, P, s);
 }

@@ -11,7 +11,7 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose P = A;
   P.wobble = mix(A.wobble, B.wobble, ramp(t, 0.0, 0.3));
   P.echo = mix(A.echo, B.echo, ramp(t, 0.3, 0.6));
-  P.shape = mix(A.shape, B.shape, ramp(t, 0.6, 0.85));
+  P.shape = mix(A.shape, B.shape, ramp(t, 0.6, 1.0));
   Side s = sideBetween(a, b, t);
   return figure(p0, P, s);
 }
