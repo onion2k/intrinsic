@@ -75,8 +75,8 @@ export const slices: Readonly<Record<string, readonly Slice[]>> = {
     { param: "twirl", from: 0.5, to: 1 },
   ],
   "whirl>dazzle": [
-    { param: "twirl", from: 0, to: 0.5 },
-    { param: "echo", from: 0.5, to: 1 },
+    { param: "twirl", from: 0, to: 0.6 },
+    { param: "echo", from: 0.6, to: 1 },
   ],
   "dazzle>orbit": [
     { param: "echo", from: 0, to: 0.3 },
@@ -116,8 +116,8 @@ export const slices: Readonly<Record<string, readonly Slice[]>> = {
   ],
   "spiral>vortex": [{ param: "twirl", from: 0, to: 1 }],
   "vortex>prism": [
-    { param: "twirl", from: 0, to: 0.25 },
-    { param: "spiral", from: 0.25, to: 0.5 },
+    { param: "twirl", from: 0, to: 0.15 },
+    { param: "spiral", from: 0.15, to: 0.5 },
     { param: "polar", from: 0.5, to: 0.88 },
     { param: "flow", from: 0.88, to: 0.9 },
     { param: "shape", from: 0.9, to: 1 },

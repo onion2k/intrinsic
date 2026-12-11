@@ -179,7 +179,10 @@ float halo(sampler2D w, vec2 shift) {
 float meltGlyphs(sampler2D a, sampler2D b, float s, vec2 shiftA, vec2 shiftB) {
   vec2 ua = wordsUv() - shiftA, ub = wordsUv() - shiftB;
   float plain = max(texture(a, ua).r * (1.0 - ramp(s, 0.3, 0.55)), texture(b, ub).r * ramp(s, 0.45, 0.7));
-  float soft = mix(textureLod(a, ua, 1.5).r, textureLod(b, ub, 1.5).r, ramp(s, 0.3, 0.7));
+  // Each block's blurred letters at nearly full weight through the middle: the blocks are in
+  // different places, so a half-and-half mix (as when they shared one) left each under the cut
+  // below, and the words vanished half way.
+  float soft = max(textureLod(a, ua, 1.5).r * (1.0 - ramp(s, 0.45, 0.7)), textureLod(b, ub, 1.5).r * ramp(s, 0.3, 0.55));
   float melted = smoothstep(-0.04, 0.04, soft - 0.32);
   float weight = ramp(s, 0.3, 0.45) * (1.0 - ramp(s, 0.55, 0.7));
   return mix(plain, melted, weight) * uGlyphs;

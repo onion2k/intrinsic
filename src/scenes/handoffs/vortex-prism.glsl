@@ -9,8 +9,8 @@ float handoff(vec2 p0, Side a, Side b, float t) {
   Pose A = POSE_VORTEX;
   Pose B = POSE_PRISM;
   Pose P = A;
-  P.twirl = mix(A.twirl, B.twirl, ramp(t, 0.0, 0.25));
-  P.spiral = mix(A.spiral, B.spiral, ramp(t, 0.25, 0.5));
+  P.twirl = mix(A.twirl, B.twirl, ramp(t, 0.0, 0.15));
+  P.spiral = mix(A.spiral, B.spiral, ramp(t, 0.15, 0.5));
   P.polar = mix(A.polar, B.polar, ramp(t, 0.5, 0.88));
   P.flow = mix(A.flow, B.flow, ramp(t, 0.88, 0.9));
   P.shape = mix(A.shape, B.shape, ramp(t, 0.9, 1.0));

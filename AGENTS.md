@@ -7,16 +7,20 @@ how it is changed.
 
 Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.md
 
-<!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses, the second act, and the torus. -->
+<!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses, the second act, and the torus; 2026-12-11 for the overnight work (free scrolling, eight chapters, tones, moving words). -->
 
 The reader's wheel, keys and swipes move a playhead along a timeline
-counted in beats, one chapter to a move; the page never scrolls. The thirteen
-chapters are one figure, posed thirteen ways, each a step or two from its
+counted in beats, one chapter to a move (or scrubbed freely, then settled); the page never
+scrolls. The twenty-one chapters are one figure, posed twenty-one ways, each a step or two from its
 neighbours: orbit's halftone draws a torus, lies on it and sees it end on as
 rings (shade, skin, slice) before the tunnel of turn, which comes home to the
-rings of rest through a second act (drift, coil, spiral, prism, echo); a hand-off moves the pose one parameter at a time in one drawing,
-and each chapter's words are drawn inside it. Colour is only the red, green
-and blue pulling apart (aberration).
+rings of rest through a second act (drift, coil, spiral, prism, echo). Lattice's board
+lies down (floor), whirls (whirl) and dazzles (dazzle) before orbit; kaleido, lagoon, vortex,
+bloom and tide each follow a chapter with a fold, a ripple or a whirlpool of it. A hand-off
+moves the pose one parameter at a time in one drawing, and each chapter's words are drawn
+inside it, in a place of their own, carried to the next place through the hand-off. The first
+chapters are black and white, their colour only the red, green and blue pulling apart
+(aberration); six later ones name a tone, a dark paper and two inks.
 
 ## Commands
 
@@ -41,7 +45,7 @@ Nothing writes a baseline yet: there are none.
 - **The thing itself, without its picture:** `src/timeline/`. `timeline.ts`:
   the chapters, `sample()` (a position to a `Frame`), `holds()`, `handoffFrame()`
   and `sceneFrame()`. `director.ts`: the eased playhead (`go`, `goTo`, a move of
-  a chapter's `handoffBeats`, 8 beats, 4.3 s, but slice's, turn's and spiral's 12, exactly one hand-off) and the ambient clock, fixed 1/60 s
+  a chapter's `handoffBeats`, 8 beats, 4.3 s, but a few 10 or 12, exactly one hand-off; `scrub()` and `settle()` for free scrolling) and the ambient clock, fixed 1/60 s
   steps. `gesture.ts`: the wheel and touch gate and `keyIntent()`. `address.ts`:
   a `#hash` against the chapter ids.
 - **The picture:** `src/gl/renderer.ts` (WebGL2) builds one program per scene (a
@@ -50,12 +54,15 @@ Nothing writes a baseline yet: there are none.
   the grain. `src/gl/sources.ts` joins a program's text: the prelude, the scenes
   it uses and a generated `main()` (`shaders/hold.glsl`, or `shaders/handoff.glsl`,
   which melts the words). `src/gl/words.ts` rasterises each section's words into a
-  texture per chapter (glyphs red, a blurred halo green, mips for the melt). A
+  texture per chapter (glyphs red, a blurred halo green, mips for the melt), each block in
+  its section's `data-place` (`placeBlock()`); a hand-off carries the words by `driftBetween()`. A
   WebGPU renderer would meet the same `Renderer` interface.
 - **The figure and the poses:** `figure(p, Pose, Side)` in
-  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is fourteen numbers
+  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is eighteen numbers
   (`shape`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `swell`, `flow`,
-  `spiral`, `echo`, `solid`, `skin`, `tilt`). `tone` is how far the dots' sizes follow
+  `spiral`, `echo`, `solid`, `skin`, `tilt`, `persp`, `twirl`, `wobble`, `kaleido`). The last
+  four warp the plane (`warpPlane()`): a floor and ceiling to a horizon, a whirlpool, a ripple,
+  six mirrored wedges spreading out from the centre as a ring. `tone` is how far the dots' sizes follow
   `waveAt()`: a sweep across the flat screen (orbit), three spiral arms in the tunnel (turn),
   read at each cell's centre and capped so a dot never runs into the next. The last three
   are the torus (`torusAt()`, ray-marched, and only where `solid` or `skin` is above 0):
@@ -68,8 +75,9 @@ Nothing writes a baseline yet: there are none.
   Side s)` = `figure(p, POSE, s)` (above 0 is ink, in frame units; the words bend nothing),
   no `main()`. The field library (`fStripes`, `fCheck`, `fDisc`, `fXor`, `fHalftone`,
   `bound`, `fill`) is in the prelude. Registered in `src/scenes/index.ts` by scene
-  id (`rings`, `grid`, `orbit`, `shade`, `skin`, `slice`, `tunnel`, `drift`, `coil`,
-  `spiral`, `prism`, `echo`); `rings`, `grid` and `tunnel` are not their chapters' ids.
+  id (`rings`, `grid`, `floor`, `whirl`, `dazzle`, `orbit`, `shade`, `skin`, `slice`, `tunnel`,
+  `kaleido`, `drift`, `coil`, `lagoon`, `spiral`, `vortex`, `prism`, `bloom`, `echo`, `tide`);
+  `rings`, `grid` and `tunnel` are not their chapters' ids.
 - **Hand-offs:** `src/scenes/handoffs/<from>-<to>.glsl`, registered in
   `src/scenes/handoffs/index.ts` as `"from>to"` (scene ids). Each defines
   `handoff(p, Side a, Side b, t)`: pose A, then one `P.<param> = mix(A.<param>,
@@ -81,7 +89,9 @@ Nothing writes a baseline yet: there are none.
   It holds no logic.
 - **Content:** the film is `src/content/timeline.ts`. Tokens are in
   `src/styles/tokens.css`; shaders read paper and ink through `src/palette.ts`
-  (`#rgb` or `#rrggbb` only).
+  (`#rgb` or `#rrggbb` only), and a chapter's `tone` from `--tone-<name>-paper`, `-ink`
+  (centre) and `-ink2` (edge), mixed through a hand-off by `toneOf()`. Every ink is held at
+  7:1 on its paper by `tests/unit/random-palette.test.ts`, which reads the tokens.
 - **Chance:** `src/timeline/random.ts`, from `timeline.seed`. Shaders hash
   the per-chapter seed (`Side.seed`), which is hashed from the chapter's place in the
   list: a chapter inserted before others gives each of them a new seed (a new angle).
@@ -92,7 +102,7 @@ Nothing writes a baseline yet: there are none.
 - **Something the user sees, a new scene:** a pose one or two parameters from its
   neighbours. Copy `src/scenes/grid.frag`, set its `Pose`, register it in
   `src/scenes/index.ts` and `poses.ts` (the same numbers), name it from a chapter in
-  `src/content/timeline.ts` (with its `aberration`), add the chapter's section to
+  `src/content/timeline.ts` (with its `aberration`, and a `tone` if it has colour), add the chapter's section, with a `data-place` unlike its neighbours', to
   `index.html`, and write the hand-offs into and out of it.
 - **A new hand-off:** copy `src/scenes/handoffs/rings-grid.glsl`: pose slices, one
   parameter at a time, so the ends are exactly the chapters' own pictures. Say them in
@@ -170,7 +180,8 @@ For anything new, check what it does:
   texture again
 - **a shader:** a flat field, so every `fwidth` has a floor (`tests/unit/shaders.test.ts`)
 - **the words:** chapter ids equal in the timeline and `index.html`, same order;
-  the picture reads its words from the page; none under the rail, down to 320px
+  the picture reads its words from the page; none under the rail, down to 320px; each
+  in its place (`data-place`, an unknown one refused by name), never its neighbour's
 - **saved:** nothing. **scale:** 2× pixel ratio (capped). **phone:** 320px, 200% zoom, a slower GPU
 
 ## Gates
@@ -210,8 +221,8 @@ frames less the larger jump of the plain scenes at the same moments (the excess)
 At film speed (stepping film time at 1×) it never exceeds `M1` (0.28: the polished
 most is 0.246, a hard cut at t = 0.5 gives at least 0.305). Through a real move
 (`go(1)`, `step(1)`) it stays under `M`, one per hand-off, midway between its polished
-most and a hard cut's (one M cannot: spiral>prism's 0.316 is above drift>coil's cut, 0.047).
-That check is desk only: on phone orbit>turn's cut reads 0.195, under its M. One change at a time is `tests/unit/handoffs.test.ts`.
+most and a hard cut's (one M cannot: kaleido>drift's polished 0.254 is above shade>skin's cut, 0.102).
+That check is desk only: phone is held by M1. A move that sweeps fine chequers fast reads as a cut: slow it (more beats, a wider slice) rather than widen its M. One change at a time is `tests/unit/handoffs.test.ts`.
 The plan's criterion 3 (a blend, not a cut) is gone: with neighbours this close it
 holds nothing the pop checks do not. Figures and dates: beside the constants.
 
@@ -226,7 +237,9 @@ holds nothing the pop checks do not. Figures and dates: beside the constants.
 - No real trackpad momentum (the lockout is tested with synthetic bursts) or
   touch device (swipes are synthetic TouchEvents).
 - No mutation tool: the hand check (put the bug back, see the test fail) stands in.
-- No contrast check on the page as drawn: the words are in the canvas.
+- No contrast check on the page as drawn: the words are in the canvas. The tones' inks are
+  held at 7:1 on their paper as tokens, but the grain, the RGB split and the halo's blur over
+  a picture are not measured.
 - No preflight or polish run. The typeface is a system stack standing in; the
   words are drafts, for the author.
 - The films are judged by eye (`test-results/look/film-*.mp4`): a warp or a
