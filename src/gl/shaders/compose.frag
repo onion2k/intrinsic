@@ -2,12 +2,11 @@
 // Turns the scene (one picture, a chapter at rest or a hand-off drawn in one
 // pass) into colour, and finishes the frame: the red, green and blue pulled
 // apart radially, and a little grain. The scene holds the ink, which of the
-// tone's three inks, a border and the glyphs. Every colour is mixed in linear
+// tone's three inks and a border. Every colour is mixed in linear
 // light (the renderer hands them over already linear) and turned to sRGB once:
 // mixed as sRGB numbers, two strong inks meet in a muddy, darker band. On a dark paper the inks add as light; on a light
 // one (print) each ink is printed over the others, slightly out of register,
-// and they multiply as inks on paper do. The words are drawn in a colour of
-// their own on their cleared halo.
+// and they multiply as inks on paper do.
 precision highp float;
 
 uniform sampler2D uScene;
@@ -28,8 +27,6 @@ uniform vec3 uLight; // the light paper the inks print on
 uniform vec3 uPrint1; // and the three inks printed on it
 uniform vec3 uPrint2;
 uniform vec3 uPrint3;
-uniform vec3 uWordsDark;  // the words' colour on a dark paper
-uniform vec3 uWordsLight; // and on a light one
 uniform float uPrint; // 0 the inks add on a dark paper, 1 they print over each other on a light one
 
 out vec4 outColor;
@@ -65,11 +62,9 @@ float printAt(vec2 uv) {
   return 1.0 - smoothstep(reach - PRINT_RING, reach, length(d));
 }
 
-// The ink a plate prints at a point: the picture's, without the glyphs flipped into it (on their
-// halo the ink is the glyphs alone), so the words are printed once, in register, by the words' colour.
+// The ink a plate prints at a point: the picture's.
 float plate(vec2 uv) {
-  vec4 s = texture(uScene, uv);
-  return clamp(s.r - s.a, 0.0, 1.0);
+  return texture(uScene, uv).r;
 }
 
 // The picture at a point, in linear light.
@@ -85,8 +80,7 @@ vec3 picture(vec2 uv) {
     printed *= mix(vec3(1.0), uPrint2, plate(uv + vec2(-k.x, k.y)));
     printed *= mix(vec3(1.0), uPrint3, plate(uv - vec2(0.0, k.y)));
   }
-  vec3 c = mix(lit, printed, print);
-  return mix(c, mix(uWordsDark, uWordsLight, print), s.a);
+  return mix(lit, printed, print);
 }
 
 // How far the channels part at the screen's edge, as a fraction of the

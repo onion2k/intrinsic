@@ -33,34 +33,8 @@ export function travelSteps(timeline: Timeline, from: number, to: number): numbe
   return legs * stepsFor(JUMP_LEG_SECONDS);
 }
 
-/**
- * How long the window takes to ease in after an arrival (2026-12-12, the user's asking: it had
- * opened at once, a cut), how long it then stays whole, and how long it takes to ease away.
- */
-export const WINDOW_IN_SECONDS = 0.4;
-export const WINDOW_HOLD_SECONDS = 1.2;
-export const WINDOW_EASE_SECONDS = 0.8;
-
-const smooth = (t: number) => {
-  const c = Math.min(Math.max(t, 0), 1);
-  return c * c * (3 - 2 * c);
-};
-
-/**
- * The window this long after an arrival: easing from 0 to 1 over WINDOW_IN_SECONDS, then 1 (the
- * chapter's heading fills the screen, the picture seen only through its letters) for
- * WINDOW_HOLD_SECONDS, easing to 0 over WINDOW_EASE_SECONDS. Before an arrival, or long after, 0.
- */
-export function windowAt(since: number): number {
-  if (!(since >= 0)) return 0;
-  const out = (since - WINDOW_IN_SECONDS - WINDOW_HOLD_SECONDS) / WINDOW_EASE_SECONDS;
-  return smooth(since / WINDOW_IN_SECONDS) * (1 - smooth(out));
-}
-
 export interface DirectorOptions {
   readonly reducedMotion: boolean;
-  /** Opens the window on the first chapter, as an arrival does: the page, not a test. */
-  readonly windowOnOpen?: boolean;
 }
 
 export interface Director {
@@ -72,8 +46,6 @@ export interface Director {
   /** The hold it rests on, or is travelling to. */
   readonly hold: number;
   readonly travelling: boolean;
-  /** The window, 0..1: opened by an arrival at a hold (windowAt), closed by anything else. */
-  readonly window: number;
   /** Moves to the neighbouring hold; nothing at the ends or while travelling. */
   go(dir: -1 | 1): void;
   /** Travels to any hold; ignored while travelling. */
@@ -104,8 +76,6 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
   let clock = 0;
   let moveClock = 0;
   let travelling = false;
-  // When the film last arrived at a hold; never, for a seek or a scrub.
-  let arrivedAt = options.windowOnOpen ? 0 : -Infinity;
   // Scrubbed off a hold and waiting for quiet; the steps it has been quiet.
   let scrubbed = false;
   let quietSteps = 0;
@@ -120,7 +90,6 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
     position = rests[hold]!;
     travelling = false;
     scrubbed = false;
-    arrivedAt = clock;
   };
 
   const travelTo = (index: number) => {
@@ -164,9 +133,6 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
     get travelling() {
       return travelling || scrubbed;
     },
-    get window() {
-      return reduced || travelling || scrubbed ? 0 : windowAt(clock - arrivedAt);
-    },
     go(dir) {
       const index = hold + dir;
       if (index < 0 || index >= rests.length) return;
@@ -179,7 +145,6 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
       travelTo(index);
     },
     seek(p) {
-      arrivedAt = -Infinity;
       hold = nearest(p);
       travelling = false;
       scrubbed = false;

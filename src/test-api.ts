@@ -25,8 +25,6 @@ export interface TestState {
   readonly aberration: number;
   /** Where the beat is, from the clock alone, which is what the picture pulses by. */
   readonly beatPhase: number;
-  /** The window, 0..1: the heading filling the screen on arrival, the picture seen through it. */
-  readonly window: number;
 }
 
 export interface TestApi {
@@ -77,18 +75,10 @@ export interface TestApi {
   chapterStart(id: string): number;
   /** The position of a chapter's hold, where the film rests on it. */
   holdPosition(id: string): number;
-  /** Draws the words into the scenes (true) or leaves them out. */
-  setWords(on: boolean): void;
   /** Chooses free scrolling or chapters, as the toggle does. */
   setScrollFree(on: boolean): void;
-  /** Draws the window's letters without their border (true draws it, the default). */
-  setBorder(on: boolean): void;
-  /** A chapter's window letters, their bounds in CSS pixels from the top left. */
-  lettersRect(id: string): Rect;
   /** Draws the current frame, then measures inside a rectangle of CSS pixels. */
   measureRect(rect: Rect, options?: MeasureOptions): Measure | null;
-  /** Lays the words out again from the page, as a resize does. */
-  rebuildWords(): void;
   readonly chapters: readonly string[];
   /** Each chapter's scene id, in the same order. */
   readonly scenes: readonly string[];

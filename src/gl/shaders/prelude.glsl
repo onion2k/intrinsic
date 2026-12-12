@@ -6,23 +6,17 @@
 // anti-aliased edge, and the program's main() (generated, see
 // hold.glsl and handoff.glsl) writes it to red; the compose pass turns it
 // into paper and ink, so no scene chooses a colour.
-// The chapter's words come in as a texture, the heading alone: blue its big letters (the
-// window's opening), red the line round them and green the wider edge outside the line. Only a
-// hold's main() reads it, while the window is open; a hand-off draws no words.
 precision highp float;
 
 uniform vec2 uResolution;
 uniform float uTime;      // the ambient clock, seconds: position never adds to it
 uniform float uClock0;    // the clock when the move began, seconds: see figure()
 uniform float uBeatPhase; // 0 on the beat
-uniform float uBorder;    // 1 draws the letters' border; 0 only for a test that isolates it
-uniform float uWindow;    // at a hold, 1 on arrival: the picture seen only through the heading's big letters
 
 // The chapters of this draw. A hold uses A alone; a hand-off, A (the chapter
 // it leaves) and B (the one it reaches), with t through the hand-off.
 uniform float uLocalA;    // 0..1 through the chapter
 uniform float uSeedA;     // 0..1, per chapter
-uniform sampler2D uWordsA; // the heading: blue its big letters, red the line round them, green the line's edge
 uniform float uLocalB;
 uniform float uSeedB;
 uniform float uT;         // 0..1 through the hand-off
@@ -95,11 +89,6 @@ float fRoundBox(vec2 p, vec2 b, float r) {
   return r - (length(max(d, 0.0)) + min(max(d.x, d.y), 0.0));
 }
 
-// Where two masks (0..1) overlap, the flip of them: for the letters' line over ink.
-float flip(float a, float b) {
-  return a + b - 2.0 * a * b;
-}
-
 // A slow ease from 0 at `a` to 1 at `b`.
 float ramp(float x, float a, float b) {
   return smoothstep(a, b, x);
@@ -147,27 +136,6 @@ float hash11(float n, float seed) {
   return fract(sin(n * 127.1 + seed * 311.7) * 43758.5453);
 }
 
-// ---- words ----
-
-vec2 wordsUv() {
-  return gl_FragCoord.xy / uResolution;
-}
-
-// The heading's big letters, filling the screen, at this pixel: the window's opening.
-float bigLetters(sampler2D w) {
-  return texture(w, wordsUv()).b;
-}
-
-// The line round the big letters, 0..1, drawn in the words' colour.
-float letterLine(sampler2D w) {
-  return texture(w, wordsUv()).r * uBorder;
-}
-
-// The line's edge, wider than the line and under it: cleared to paper, so the line reads on any picture.
-float letterEdge(sampler2D w) {
-  return texture(w, wordsUv()).g * uBorder;
-}
-
 // ---- the figure: every chapter is this one picture at its own pose ----
 //
 // The five scenes are not five pictures but one, posed five ways, so that each
@@ -175,7 +143,7 @@ float letterEdge(sampler2D w) {
 // parameter at a time. A scene's file is its pose (a constant, held equal to
 // src/scenes/poses.ts by a test). Two things are shared by every
 // chapter so that they read the same in each, and never start again at a
-// hand-off: the slow turn and the beat's pulse. The words bend nothing.
+// hand-off: the slow turn and the beat's pulse.
 
 struct Pose {
   float shape;    // the measure of distance: 0 round, 1 square, 2 triangle, evenly between

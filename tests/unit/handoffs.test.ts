@@ -21,7 +21,8 @@ describe("the hand-off registry", () => {
       expect(sceneIds, key).toContain(to);
     }
   });
-  // stage(), the words' melt, went with the block of words (2026-12-11): a hand-off draws none.
+  // stage(), the words' melt, went with the block of words (2026-12-11): a hand-off draws none, and
+  // since 2026-12-12 nothing draws words over the picture at all.
   it("gives each hand-off the one function the renderer calls, and no words' staging", () => {
     for (const [key, source] of Object.entries(handoffs)) {
       expect(source, key).toMatch(/float handoff\(vec2 \w+, Side a, Side b, float t\)/);

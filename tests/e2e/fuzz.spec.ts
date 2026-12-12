@@ -42,9 +42,6 @@ export async function checkInvariants(page: Page, errors: readonly string[]): Pr
     if (s.position !== read.at) out.push(`resting at ${s.position}, not the hold ${s.hold} at ${read.at}`);
     if (read.hash !== formatAddress(s.hold)) out.push(`hash "${read.hash}" does not name the hold ${s.hold}`);
   }
-  // The window opens only at rest: a move or a scrub never shows the picture through the letters.
-  if (!(s.window >= 0 && s.window <= 1)) out.push(`window ${s.window} is outside 0 to 1`);
-  if (s.travelling && s.window !== 0) out.push(`the window is ${s.window} while travelling`);
   // The toggle says how the wheel and swipes move the film.
   if (read.pressed !== String(s.scrollFree)) out.push(`the scroll toggle reads ${read.pressed}, but free scrolling is ${s.scrollFree}`);
   if (s.renderer !== "webgl2") out.push(`renderer is ${s.renderer}`);

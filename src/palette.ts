@@ -4,9 +4,9 @@
 // two also graded from the centre to the screen's edge) and an edge colour for
 // borders; the rest are drawn in the plain paper and ink. On a dark paper the
 // inks add as light; on a light one they print over each other, as inks do.
-// The words are drawn in a colour of their own, not the picture's (the plain
-// ink on a dark paper, the plain paper on a light one: compose.frag), so the
-// inks may be as strong as they like. Through a hand-off the two chapters' tones mix
+// No words are drawn in the picture (the header band names the chapter, in
+// the plain ink on the plain paper), so the inks may be as strong as they
+// like. Through a hand-off the two chapters' tones mix
 // as their aberration does.
 
 export type Rgb = readonly [number, number, number];

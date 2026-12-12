@@ -9,9 +9,14 @@ import { sceneTime, type Frame } from "../timeline/timeline";
 import compose from "./shaders/compose.frag?raw";
 import { handoffSource, holdSource } from "./sources";
 import vertex from "./shaders/fullscreen.vert?raw";
-import { createWords, type Rect, type Words } from "./words";
 
-export type { Rect };
+/** A rectangle in CSS pixels from the top left. */
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 
 export interface RenderInput {
   readonly frame: Frame;
@@ -23,8 +28,6 @@ export interface RenderInput {
   readonly beatPhase: number;
   /** 0 when motion is reduced, so nothing pulses. */
   readonly motion: number;
-  /** The window (Director.window): at a hold, the picture seen only through the heading's big letters. */
-  readonly window: number;
   readonly palette: Palette;
 }
 
@@ -59,14 +62,6 @@ export interface Renderer {
   render(input: RenderInput): void;
   /** Mean and spread of the drawing's coverage (or the screen's brightness), and colour, over a grid of points, for tests. */
   measure(options?: MeasureOptions): Measure;
-  /** Draws the chapters' words into their scenes (the default) or leaves them out. */
-  setWords(on: boolean): void;
-  /** Draws the window's letters without their border, so a test can tell the border apart. */
-  setBorder(on: boolean): void;
-  /** A chapter's window letters, their bounds in CSS pixels from the top left. */
-  lettersRect(chapterIndex: number): Rect;
-  /** Lays the words out again from the page. */
-  rebuildWords(): void;
   /** Like measure(), inside a rectangle of CSS pixels from the top left. */
   measureRect(rect: Rect, options?: MeasureOptions): Measure;
   /**
@@ -119,7 +114,6 @@ export function createWebGL2Renderer(
   scenes: Readonly<Record<string, string>>,
   /** The hand-off sources by "from>to" scene ids: one program is built for each. */
   handoffs: Readonly<Record<string, string>>,
-  sections: readonly Element[] = [],
 ): Renderer | null {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: false });
   if (!gl) return null;
@@ -131,10 +125,6 @@ export function createWebGL2Renderer(
   let handoffPrograms = new Map<string, Program>();
   let composeProgram: Program;
   let target: Target;
-  let words: Words;
-  let empty: WebGLTexture;
-  let wordsOn = true;
-  let borderOn = true;
 
   const makeTarget = (): Target => {
     const texture = gl.createTexture()!;
@@ -171,15 +161,6 @@ export function createWebGL2Renderer(
     composeProgram = link(gl, compose, "compose");
     gl.bindVertexArray(gl.createVertexArray());
     target = makeTarget();
-    // One texture of words per chapter, and an empty one for when they are off.
-    words?.dispose();
-    words = createWords(gl, sections);
-    words.rebuild(width, height);
-    empty = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, empty);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   };
   build();
 
@@ -222,15 +203,6 @@ export function createWebGL2Renderer(
     return { mean, spread, chroma, chromaticShare: chromatic / values.length, values, rgb };
   };
 
-  // The words for a chapter, on unit 2 (a hold's alone: a hand-off draws none); the compose pass uses 0.
-  const wordsFor = (chapterIndex: number) => (wordsOn && chapterIndex < sections.length ? words.texture(chapterIndex) : null) ?? empty;
-
-  const bindWords = (p: Program, name: string, unit: number, chapterIndex: number) => {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, wordsFor(chapterIndex));
-    gl.uniform1i(uniform(gl, p, name), unit);
-  };
-
   // A chapter at rest (no `next`), or a hand-off from this chapter to the next, in one pass.
   const drawScene = (input: RenderInput) => {
     const f = input.frame;
@@ -244,16 +216,12 @@ export function createWebGL2Renderer(
     gl.uniform1f(uniform(gl, p, "uTime"), sceneTime(f, input.clock));
     gl.uniform1f(uniform(gl, p, "uClock0"), input.moveClock);
     gl.uniform1f(uniform(gl, p, "uBeatPhase"), input.motion > 0 ? input.beatPhase : 1);
-    gl.uniform1f(uniform(gl, p, "uBorder"), borderOn ? 1 : 0);
-    gl.uniform1f(uniform(gl, p, "uWindow"), f.next ? 0 : input.window);
     gl.uniform1f(uniform(gl, p, "uLocalA"), f.local);
     gl.uniform1f(uniform(gl, p, "uSeedA"), f.seed);
     if (f.next) {
       gl.uniform1f(uniform(gl, p, "uLocalB"), f.nextLocal);
       gl.uniform1f(uniform(gl, p, "uSeedB"), f.nextSeed);
       gl.uniform1f(uniform(gl, p, "uT"), f.mix);
-    } else {
-      bindWords(p, "uWordsA", 2, f.chapterIndex);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -277,7 +245,6 @@ export function createWebGL2Renderer(
       if (lost) return;
       freeTarget();
       target = makeTarget();
-      words.rebuild(width, height);
     },
     render(input) {
       if (lost) return;
@@ -309,23 +276,11 @@ export function createWebGL2Renderer(
       gl.uniform3fv(uniform(gl, c, "uPrint1"), linear(tone.printInks[0]));
       gl.uniform3fv(uniform(gl, c, "uPrint2"), linear(tone.printInks[1]));
       gl.uniform3fv(uniform(gl, c, "uPrint3"), linear(tone.printInks[2]));
-      gl.uniform3fv(uniform(gl, c, "uWordsDark"), linear(input.palette.ink));
-      gl.uniform3fv(uniform(gl, c, "uWordsLight"), linear(input.palette.paper));
       gl.uniform1f(uniform(gl, c, "uPrint"), tone.print);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     measure(options) {
       return sampleRect(0, 0, width, height, options);
-    },
-    setWords(on) {
-      wordsOn = on;
-    },
-    setBorder(on) {
-      borderOn = on;
-    },
-    lettersRect: (i) => words.rect(i),
-    rebuildWords() {
-      if (!lost) words.rebuild(width, height);
     },
     measureRect(rect, options) {
       const sx = width / (canvas.clientWidth || width);

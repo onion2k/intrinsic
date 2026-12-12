@@ -261,15 +261,39 @@ a:focus-visible {
   letter-spacing: -0.01em;
 }
 
-.masthead p,
 .credits p {
   font-size: var(--step-0);
 }
 
-.masthead p {
+/* The chapter the film rests on (chosen from the mocks, 2026-12-12, B): its number large, the
+ * count small and dimmed (the ink at 0.6 on the paper, 7.4:1), its name heavy. */
+.masthead .here {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.masthead .here[hidden] {
+  display: none;
+}
+
+.masthead .here .n {
+  font-size: var(--step-2);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.masthead .here .of {
+  font-size: var(--step-0);
   font-weight: 700;
+  opacity: 0.6;
+}
+
+.masthead .here .name {
+  font-size: var(--step-1);
+  font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .credits {
@@ -307,15 +331,20 @@ a:focus-visible {
   border-top: var(--band-rule) solid var(--ink);
 }
 
-/* A phone: the title alone at the top, and the credits a line each at the foot. */
+/* A phone: the chapter under the title, smaller, and the credits a line each at the foot. */
 @media (max-width: 40rem) {
-  .has-stage .masthead p {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .has-stage .masthead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  .masthead .here .n {
+    font-size: var(--step-1);
+  }
+
+  .masthead .here .name {
+    font-size: var(--step-0);
   }
 
   .has-stage .credits {

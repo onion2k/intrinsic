@@ -20,12 +20,12 @@ validateTimeline(timeline, sceneIds, handoffKeys);
 const params = new URLSearchParams(location.search);
 const testing = params.has("test");
 const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-const director = createDirector(timeline, { reducedMotion: motionQuery.matches, windowOnOpen: !testing });
+const director = createDirector(timeline, { reducedMotion: motionQuery.matches });
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage");
 let renderer: Renderer | null = null;
 try {
-  renderer = canvas ? createWebGL2Renderer(canvas, scenes, handoffs, Array.from(document.querySelectorAll("section[data-chapter]"))) : null;
+  renderer = canvas ? createWebGL2Renderer(canvas, scenes, handoffs) : null;
 } catch (error) {
   console.error(error);
 }
@@ -59,8 +59,6 @@ const draw = () => {
     moveClock: director.moveClock,
     beatPhase: beatPhaseAt(timeline, director.clock),
     motion: motionQuery.matches ? 0 : 1,
-    // A frame a test holds is a picture of its own, never an arrival.
-    window: heldFrame ? 0 : director.window,
     palette,
   });
 };
@@ -90,6 +88,17 @@ let railButtons: HTMLButtonElement[] = [];
 let railMarker: HTMLElement | null = null;
 let setScrollFree = (on: boolean) => void (scrollFree = on);
 const announce = document.querySelector<HTMLElement>(".announce");
+// The header band's chapter (2026-12-12): its number, the count and its heading, eased in on
+// each arrival unless motion is reduced. The live region above speaks it; this is for the eye.
+const here = document.querySelector<HTMLElement>(".masthead .here");
+const showHere = (index: number, id: string) => {
+  if (!here) return;
+  here.hidden = false;
+  here.querySelector(".n")!.textContent = String(index + 1).padStart(2, "0");
+  here.querySelector(".of")!.textContent = `/ ${ids.length}`;
+  here.querySelector(".name")!.textContent = headingOf(id);
+  if (!motionQuery.matches) here.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: "ease-out" });
+};
 const headingOf = (id: string) =>
   document.querySelector(`section[data-chapter="${id}"] :is(h1, h2)`)?.textContent?.trim() ?? id;
 
@@ -104,6 +113,7 @@ const syncArrival = () => {
   // the rail: so the rail brings the current tick into view (and nothing moves where all fit).
   railButtons[arrived]?.scrollIntoView({ block: "nearest" });
   if (announce) announce.textContent = `${headingOf(id)}, chapter ${arrived + 1} of ${ids.length}`;
+  showHere(arrived, id);
 };
 
 // The rail's marker sits where the playhead is, between the ticks, so a move reads as a move.
@@ -325,7 +335,6 @@ const api: TestApi = {
     clock: director.clock,
     ...describe(currentFrame()),
     beatPhase: beatPhaseAt(timeline, director.clock),
-    window: heldFrame ? 0 : director.window,
   }),
   measure: (options) => {
     if (!renderer) return null;
@@ -346,21 +355,11 @@ const api: TestApi = {
   },
   chapterStart: (id) => chapterStart(timeline, id),
   holdPosition: (id) => rests[chapterIndex(id)]!,
-  setWords: (on) => {
-    renderer?.setWords(on);
-    draw();
-  },
-  setBorder: (on) => {
-    renderer?.setBorder(on);
-    draw();
-  },
-  lettersRect: (id) => renderer!.lettersRect(chapterIndex(id)),
   measureRect: (rect, options) => {
     if (!renderer) return null;
     draw();
     return renderer.measureRect(rect, options);
   },
-  rebuildWords: () => renderer?.rebuildWords(),
   chapters: timeline.chapters.map((c) => c.id),
   scenes: timeline.chapters.map((c) => c.scene),
 };

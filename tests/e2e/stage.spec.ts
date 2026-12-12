@@ -337,7 +337,8 @@ test("hand-offs criterion 2: stepped at film speed, no hand-off pops beyond the 
 // were re-sliced, before these figures.
 // Calibrated again 2026-12-11 for the 24-chapter film, desk, on coverage, each pair's polished
 // most and its hard cut at t = 0.5 (in that order, in the comment), its M midway. The frame
-// that lands is left out: it opens the window, a cut on purpose, held by the window's test.
+// that lands was left out then, as it opened the window; since 2026-12-12 there is no window,
+// and the landing frame, the hold itself, is measured with the rest.
 export const M: Record<string, number> = {
   "arrival>lattice": 0.274, // 0.039, 0.508
   "lattice>shift": 0.266, // 0.078, 0.453
@@ -383,9 +384,6 @@ test("hand-offs criterion 2: through a real move, no hand-off pops beyond the sc
         api.step(1);
         steps++;
         const cur = snap();
-        // The landing frame opens the window (the heading's letters), a cut on purpose, held by
-        // the window's own test: what is measured here is the hand-off, so that frame is not.
-        if (api.state().window > 0) break;
         const excess = share(prev.h, cur.h) - Math.max(share(prev.a, cur.a), share(prev.b, cur.b));
         if (excess > worst) (worst = excess), (at = api.state().mix);
         prev = cur;
@@ -490,95 +488,6 @@ test("the kick follows the clock, not the playhead", async ({ page }) => {
     return { phase0, phase1: api.state().beatPhase };
   });
   expect(r.phase1).not.toBeCloseTo(r.phase0, 1);
-});
-
-// Criterion 10: the words come from the page, said once. The window's letters are the section's
-// heading: changing it changes them.
-test("changing a section's heading changes the window's letters", async ({ page }) => {
-  await open(page);
-  const r = await page.evaluate(() => {
-    const api = window.__intrinsic!;
-    api.seek(api.holdPosition("arrival"));
-    api.go(1);
-    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(24); // 0.4 s: the window eased in
-    const rect = api.lettersRect("lattice");
-    const before = api.measureRect(rect, { grid: 48 })!.values;
-    document.querySelector('[data-chapter="lattice"] h2')!.textContent = "MMMM WWWW MMMM";
-    api.rebuildWords();
-    const after = api.measureRect(rect, { grid: 48 })!.values;
-    return { window: api.state().window, differ: after.filter((v, i) => Math.abs(v - before[i]!) > 0.5).length / after.length };
-  });
-  expect(r.window).toBe(1);
-  expect(r.differ).toBeGreaterThan(0.05);
-});
-
-// The words are the window alone (the user, 2026-12-11): the block of text drawn over each hold,
-// and melted through each hand-off, is gone. Two seconds after arriving, and anywhere in a
-// hand-off, the picture with the words is the picture without them, point for point.
-test("after the window closes, and through every hand-off, no words are drawn", async ({ page }) => {
-  test.setTimeout(120000); // 23 hand-offs and 24 holds, two pictures each
-  await open(page);
-  const r = await page.evaluate(() => {
-    const api = window.__intrinsic!;
-    const differ = (draw: () => void) => {
-      draw();
-      const on = api.measure()!.values;
-      api.setWords(false);
-      const off = api.measure()!.values;
-      api.setWords(true);
-      return on.filter((v, i) => Math.abs(v - off[i]!) > 0.1).length / on.length;
-    };
-    const out: { at: string; differ: number }[] = [];
-    for (let i = 0; i < api.chapters.length; i++) {
-      const id = api.chapters[i]!;
-      if (i + 1 < api.chapters.length) out.push({ at: `${id}>`, differ: differ(() => api.seekHandoff(id, 0.5)) });
-      out.push({ at: id, differ: differ(() => api.seek(api.holdPosition(id))) });
-    }
-    // And after an arrival, once the window has closed.
-    api.seek(api.holdPosition("orbit"));
-    api.go(1);
-    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(150, false);
-    out.push({ at: `shade, 2.5 s after arriving (window ${api.state().window})`, differ: differ(() => api.step(0)) });
-    return out;
-  });
-  for (const p of r) expect(p.differ, `${p.at}: points the words change`).toBe(0);
-});
-
-// The window's letters carry a border (chosen 2026-12-11): a line in the words' colour with a
-// paper-coloured edge outside it, so the letters read where the picture inside them is black.
-// At shade (black paper, dots) as the window opens, the border changes a share of the letters'
-// box, most of it to the words' white. Measured 2026-12-11 on a 96x96 grid: 6.8% of the box on
-// desk and 21.7% on phone, 73% of it white on both (the rest the RGB split's fringes at the
-// line's edges, and the edge clearing dots to black; inside shade's letters is mostly black
-// already, so that is a small share). Without the border nothing in the box changes.
-test("on arrival the window's letters carry their border, white edged in black", async ({ page }) => {
-  await open(page);
-  const r = await page.evaluate(() => {
-    const api = window.__intrinsic!;
-    api.seek(api.holdPosition("orbit"));
-    api.go(1);
-    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(24); // 0.4 s: the window eased in
-    const rect = api.lettersRect("shade");
-    const on = api.measureRect(rect, { output: true, grid: 96 })!;
-    api.setBorder(false);
-    const off = api.measureRect(rect, { output: true, grid: 96 })!;
-    api.setBorder(true);
-    const changed = on.values.map((v, i) => i).filter((i) => Math.abs(on.values[i]! - off.values[i]!) > 0.3);
-    const share = (keep: (v: number) => boolean) => (changed.length ? changed.filter((i) => keep(on.values[i]!)).length / changed.length : 0);
-    return {
-      window: api.state().window,
-      rect,
-      changed: changed.length / on.values.length,
-      white: share((v) => v > 0.85),
-    };
-  });
-  expect(r.window).toBe(1);
-  expect(r.rect.width, "the letters' box").toBeGreaterThan(100);
-  expect(r.changed, "share of the letters' box the border changes").toBeGreaterThan(0.03);
-  expect(r.white, "share of those turned the words' white").toBeGreaterThan(0.5);
 });
 
 test("the page's sections and the timeline's chapters are the same list", async ({ page }) => {
@@ -843,6 +752,32 @@ test.describe("with reduced motion", () => {
   });
 });
 
+// Which chapter the reader is in (2026-12-12, the user's choice from the mocks, B): the header
+// band carries its number, large, the count, and its name, the section's own heading, read from
+// the page. It follows arrival, as the hash does, and is the band's alone: nothing is drawn over
+// the picture.
+test("the header band names the chapter the film rests on, its number large", async ({ page }) => {
+  await open(page);
+  const here = page.locator(".masthead .here");
+  const heading = (id: string) => page.locator(`[data-chapter="${id}"] h2`).textContent();
+  const n = timeline.chapters.length;
+  await expect(here).toBeVisible();
+  await expect(here.locator(".n")).toHaveText("01");
+  await expect(here.locator(".of")).toHaveText(`/ ${n}`);
+  await expect(here.locator(".name")).toHaveText((await heading("arrival"))!.trim());
+  await page.evaluate(() => window.__intrinsic!.go(1));
+  await settle(page);
+  await expect(here.locator(".n")).toHaveText("02");
+  await expect(here.locator(".name")).toHaveText((await heading("lattice"))!.trim());
+  await page.evaluate(() => window.__intrinsic!.goTo("weave"));
+  await settle(page);
+  await expect(here.locator(".n")).toHaveText(String(timeline.chapters.findIndex((c) => c.id === "weave") + 1).padStart(2, "0"));
+  await expect(here.locator(".name")).toHaveText((await heading("weave"))!.trim());
+  const big = await here.locator(".n").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const name = await here.locator(".name").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  expect(big, "the number is the large part").toBeGreaterThan(name);
+});
+
 // While the page loads (2026-12-12, the user's asking): until the stage's first frame is drawn,
 // a spinner stands in for the page, so the cards meant for reading without the stage are not
 // flashed first. The script is held back here, so the wait is seen, then let go.
@@ -893,6 +828,7 @@ test.describe("without script", () => {
     for (const card of await page.locator(".card").all()) await expect(card).toBeVisible();
     await expect(page.locator(".rail")).toHaveCount(0);
     await expect(page.locator(".loader"), "no spinner: nothing would take it away").toBeHidden();
+    await expect(page.locator(".masthead .here"), "no chapter to name without the film").toBeHidden();
     // Criterion 11: the document scrolls natively.
     expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
     await page.mouse.move(100, 100);
@@ -958,42 +894,42 @@ test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page
   expect((await state(page)).travelling).toBe(false);
 });
 
-// The window: arriving at a chapter by a move, its heading fills the screen and the picture is
-// seen only through the letters, so most of the screen is paper; two seconds on it has closed,
-// and the picture is the chapter's own hold. The share of inked points through the letters is
-// above nothing (the picture is there) and under half the plain hold's (the rest is paper).
-test("on arrival the picture is seen through the heading's letters, then the hold is whole", async ({ page }) => {
+// Nothing is drawn over the picture (2026-12-12: the chapter is named in the header band, and the
+// heading no longer fills the screen on arrival, the user finding it got in the way). Arriving
+// at each chapter by a real move, the picture as it lands and a second on is the chapter's own
+// plain scene, point for point.
+test("on arrival at every chapter, the picture is the chapter's own, with nothing over it", async ({ page }) => {
+  test.setTimeout(180000); // 23 moves, stepped without drawing, then four pictures each
   await open(page);
   const r = await page.evaluate(() => {
     const api = window.__intrinsic!;
-    api.seek(api.holdPosition("floor"));
-    api.go(1);
-    for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(6); // 0.1 s after landing: the window part way in (2026-12-12, the user's asking)
-    const landing = api.state().window;
-    api.step(18); // 0.4 s in all: eased in
-    const inked = (values: readonly number[]) => values.filter((v) => v > 0.5).length / values.length;
-    const opened = { window: api.state().window, inked: inked(api.measure()!.values), plain: inked(api.measureScene("whirl")!.values) };
-    api.step(130); // past the hold and the ease away: 0.4 + 1.2 + 0.8 s in all
-    const here = api.measure()!.values;
-    const own = api.measureScene("whirl")!.values;
-    return { landing, opened, closed: { window: api.state().window, differ: here.filter((v, i) => Math.abs(v - own[i]!) > 0.5).length / here.length } };
+    const differ = (id: string) => {
+      const here = api.measure({ grid: 32 })!.values;
+      const own = api.measureScene(id, { grid: 32 })!.values;
+      return here.filter((v, i) => Math.abs(v - own[i]!) > 0.1).length / here.length;
+    };
+    const out: { id: string; landing: number; later: number }[] = [];
+    for (let i = 1; i < api.chapters.length; i++) {
+      const id = api.chapters[i]!;
+      api.seek(api.holdPosition(api.chapters[i - 1]!));
+      api.go(1);
+      for (let k = 0; k < 3000 && api.state().travelling; k++) api.step(1, false);
+      const landing = differ(id);
+      api.step(60, false);
+      out.push({ id, landing, later: differ(id) });
+    }
+    return out;
   });
-  expect(r.landing, "it eases in: 0.1 s after the move lands, part way").toBeGreaterThan(0);
-  expect(r.landing, "it eases in: 0.1 s after the move lands, part way").toBeLessThan(0.5);
-  expect(r.opened.window).toBe(1);
-  expect(r.opened.inked, `inked through the letters (the plain hold: ${r.opened.plain})`).toBeGreaterThan(0);
-  expect(r.opened.inked).toBeLessThan(r.opened.plain / 2);
-  expect(r.closed.window).toBe(0);
-  expect(r.closed.differ).toBeLessThan(0.01);
+  expect(r).toHaveLength(timeline.chapters.length - 1);
+  for (const p of r) expect([p.id, p.landing, p.later]).toEqual([p.id, 0, 0]);
 });
 
 // The header and footer (2026-12-11): the site's title and the credits on two angled bands
 // fixed over the stage. They are read by everyone, so they never cover the rail's buttons, the
-// scroll toggle or the window's letters: at each width, the middle and the corners of each are
+// scroll toggle: at each width, the middle and the corners of each are
 // what the page shows at that point, not a band. And each band is seen, not under the canvas,
 // and runs off its edges of the screen.
-test("the header and footer cover neither the rail, the toggle nor the window's letters", async ({ page }) => {
+test("the header and footer cover neither the rail nor the toggle", async ({ page }) => {
   await open(page);
   for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
     await page.setViewportSize(size);
@@ -1002,7 +938,6 @@ test("the header and footer cover neither the rail, the toggle nor the window's 
     await expect(page.getByRole("contentinfo")).toContainText("Intrinsic Gravity");
     const covered = await page.evaluate(() => {
       const api = window.__intrinsic!;
-      api.rebuildWords();
       const bands = Array.from(document.querySelectorAll<HTMLElement>(".masthead, .credits"));
       const under = (x: number, y: number) => {
         const el = document.elementFromPoint(x, y);
@@ -1036,9 +971,6 @@ test("the header and footer cover neither the rail, the toggle nor the window's 
         const r = c.getBoundingClientRect();
         if (r.bottom < 0 || r.top > innerHeight) continue; // scrolled out of the rail's view
         for (const [x, y] of points(r)) if (under(x!, y!)) out.push(`${c.getAttribute("aria-label")} at ${Math.round(x!)},${Math.round(y!)}`);
-      }
-      for (const id of api.chapters) {
-        for (const [x, y] of points(api.lettersRect(id))) if (under(x!, y!)) out.push(`${id}'s letters at ${Math.round(x!)},${Math.round(y!)}`);
       }
       return out;
     });

@@ -83,11 +83,11 @@ describe("tones", () => {
   });
 });
 
-describe("the tones' contrast", () => {
-  // The words are drawn in a colour of their own on their halo, cleared to paper: the plain ink
-  // on a dark paper, the plain paper on a light one. So the words, and not the picture's inks,
-  // are held at 7:1 on each tone's paper (WCAG AAA for text), read from the tokens themselves,
-  // and the inks are free to be as strong as they like.
+describe("the words' contrast", () => {
+  // No words are drawn in the picture (since 2026-12-12): the page's words are the header and
+  // footer bands, the plain ink on the plain paper, and the chapter's count in the band, the ink
+  // at 0.6 over the paper (site.css). Each is held at 7:1 (WCAG AAA for text), read from the
+  // tokens themselves, so the picture's inks are free to be as strong as they like.
   const css = Object.values(import.meta.glob<string>("/src/styles/tokens.css", { query: "?raw", import: "default", eager: true }))[0]!;
   const token = (name: string) => parseHex(new RegExp(`--${name}:\\s*(#[0-9a-f]+);`, "i").exec(css)![1]!);
   const luminance = (c: readonly number[]) => {
@@ -103,13 +103,12 @@ describe("the tones' contrast", () => {
     expect(names.length).toBeGreaterThanOrEqual(6);
     expect(names.some((n) => luminance(token(`tone-${n}-paper`)) > 0.5)).toBe(true);
   });
-  for (const name of names) {
-    it(`${name}: the words at least 7:1 on its paper`, () => {
-      const paper = token(`tone-${name}-paper`);
-      const words = luminance(paper) > 0.5 ? token("paper") : token("ink");
-      expect(ratio(words, paper)).toBeGreaterThanOrEqual(7);
-    });
-  }
+  it("the bands' words, and the dimmed count, at least 7:1 on the paper", () => {
+    const ink = token("ink"), paper = token("paper");
+    expect(ratio(ink, paper)).toBeGreaterThanOrEqual(7);
+    const dimmed = paper.map((p, i) => p + 0.6 * (ink[i]! - p));
+    expect(ratio(dimmed, paper)).toBeGreaterThanOrEqual(7);
+  });
 });
 
 // The compose pass mixes in linear light, and is handed its colours already linear: turned once
