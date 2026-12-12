@@ -2,7 +2,8 @@
 // time, and keeps the ambient clock that lets a still page breathe. By
 // chapters, a gesture asks for a neighbouring hold, the film travels there
 // and rests; scrolling freely, the reader scrubs the playhead as far as they
-// scroll, and once the input is quiet the film settles on the nearest hold. Position is in chapters, so one move is exactly
+// scroll, and once the input is quiet the film settles on a hold: on, the way it was last scrubbed,
+// once past SETTLE_COMMIT of the hand-off, else back. Position is in chapters, so one move is exactly
 // one hand-off, from t = 0 to 1; a jump of several plays each in turn.
 // Stepped, never waited on, so a test can drive it frame by frame.
 
@@ -12,8 +13,15 @@ export const STEP = 1 / 60;
 /** Seconds each hand-off takes when a jump plays several in turn: quicker than a move of one chapter. */
 export const JUMP_LEG_SECONDS = 1.6;
 
-/** How long scrubbing must be quiet before the film settles on the nearest hold. */
+/** How long scrubbing must be quiet before the film settles on a hold. */
 export const SETTLE_QUIET_SECONDS = 0.4;
+/**
+ * How far into a hand-off, as a fraction of it, a scrub must go for the film to settle on the
+ * hold ahead, the way it was last scrubbed; short of it, the film goes back. It settled on the
+ * nearest hold, and on a phone a swipe that went half way slipped back, undoing the gesture
+ * (2026-12-12): a fifth is past a nudge and well short of a deliberate swipe.
+ */
+export const SETTLE_COMMIT = 0.2;
 /** A settle's pace: seconds for each chapter of the way left, and the shortest a settle takes. */
 const SETTLE_SECONDS_PER_CHAPTER = 1.6;
 const SETTLE_LEAST_SECONDS = 0.25;
@@ -55,7 +63,7 @@ export interface Director {
   /**
    * Moves the playhead at once by this many chapters (of either sign), stopping a move where it
    * is and clamped to the film; the film counts as travelling until, quiet for
-   * SETTLE_QUIET_SECONDS, it has settled on the nearest hold. Nothing under reduced motion.
+   * SETTLE_QUIET_SECONDS, it has settled on a hold (see SETTLE_COMMIT). Nothing under reduced motion.
    */
   scrub(chapters: number): void;
   /** Starts the move clock now, as a move does, without moving: for a test that plays a move by seeking. */
@@ -79,6 +87,8 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
   // Scrubbed off a hold and waiting for quiet; the steps it has been quiet.
   let scrubbed = false;
   let quietSteps = 0;
+  // The way the last scrub went, +1 or -1, for the settle to follow.
+  let scrubWay = 1;
   let from = position;
   let stepsTaken = 0;
   let totalSteps = 0;
@@ -106,9 +116,21 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
     travelling = true;
   };
 
+  // The hold to settle on: between two holds, the one ahead the way it was scrubbed, once the
+  // scrub has gone SETTLE_COMMIT of the way there from the one behind it.
+  const settleHold = (p: number) => {
+    const after = rests.findIndex((rest) => rest >= p);
+    if (after <= 0 || rests[after] === p) return after < 0 ? rests.length - 1 : after;
+    const before = after - 1;
+    const gone = (p - rests[before]!) / (rests[after]! - rests[before]!);
+    const ahead = scrubWay > 0 ? gone : 1 - gone;
+    if (ahead >= SETTLE_COMMIT) return scrubWay > 0 ? after : before;
+    return scrubWay > 0 ? before : after;
+  };
+
   const settle = () => {
     scrubbed = false;
-    hold = nearest(position);
+    hold = settleHold(position);
     const left = Math.abs(rests[hold]! - position);
     if (left < 1e-9) return land();
     from = position;
@@ -156,6 +178,7 @@ export function createDirector(timeline: Timeline, options: DirectorOptions): Di
       travelling = false;
       scrubbed = true;
       quietSteps = 0;
+      if (chapters !== 0) scrubWay = chapters > 0 ? 1 : -1;
       position = Math.min(Math.max(position + chapters, rests[0]!), rests.at(-1)!);
       hold = nearest(position);
     },

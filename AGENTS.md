@@ -10,7 +10,7 @@ Read guardrails/GUARDRAILS.md before changing anything: @guardrails/GUARDRAILS.m
 <!-- Written 2026-12-09 from the guardrails kit's template (v0.10.0); updated 2026-12-10 for the figure and poses, the second act, and the torus; 2026-12-11 for the overnight work (free scrolling, eight chapters, tones, moving words), then the tiles, colour in the drawing and the window; then free scrolling by default, two chapters fewer, the window as the only words, and the header and footer; 2026-12-12 the window dropped for the chapter in the band. -->
 
 The reader's wheel and swipes scrub a playhead along a timeline counted in beats, settling on
-the nearest chapter (or, asked, move it a chapter at a time, as keys and the rail always do);
+the chapter it was heading for (or, asked, move it a chapter at a time, as keys and the rail always do);
 the page never scrolls. The twenty-four chapters are one figure, posed twenty-four ways, each a step or two from its
 neighbours: orbit's halftone draws a torus, lies on it and sees it end on as
 rings (shade, skin, slice) before the tunnel of turn, which comes home to the
@@ -156,8 +156,8 @@ For anything new, check what it does:
 - **input while travelling:** by chapters (`?scroll=chapters`, or the toggle), wheel, keys,
   swipes and rail clicks are ignored until the film rests, and wheel momentum for 200 ms after.
   One gesture, one chapter. Scrolling freely, the default, the wheel (`SCRUB_WHEEL_PX`, 800, a
-  chapter) and a swipe (`SCRUB_SWIPE_SCREENS`, two screens' height) scrub at once, stopping a move where it is; 0.4 s quiet, the film settles on the nearest
-  hold, and until then counts as travelling. Reduced motion moves by chapters either way
+  chapter) and a swipe (`SCRUB_SWIPE_SCREENS`, a screen's height) scrub at once, stopping a move where it is; 0.4 s quiet, the film settles on the
+  hold it was heading for, the way it last went, once past `SETTLE_COMMIT` (a fifth) of the hand-off, else back, and until then counts as travelling. Reduced motion moves by chapters either way
 - **the ends:** nothing moves back from the first hold or forward from the
   last; Home and End go to them
 - **a hand-off:** one program draws the figure at the pose between the two

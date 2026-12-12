@@ -17,8 +17,12 @@ export const QUIET_MS = 200;
  * it is scrolled, not skimmed.
  */
 export const SCRUB_WHEEL_PX = 800;
-/** Scrolling freely, the screens' heights a swipe takes for one chapter: half speed, as the wheel. */
-export const SCRUB_SWIPE_SCREENS = 2;
+/**
+ * Scrolling freely, the screens' heights a swipe takes for one chapter. It was two (half speed, as
+ * the wheel), and a full-screen swipe on a phone went half way (2026-12-12): one, so a swipe the
+ * height of the screen is a chapter, and a shorter one, past SETTLE_COMMIT, settles on it.
+ */
+export const SCRUB_SWIPE_SCREENS = 1;
 
 /** Scrolling freely: the chapters a wheel event moves, forward for a positive delta. */
 export const wheelScrub = (px: number) => px / SCRUB_WHEEL_PX;

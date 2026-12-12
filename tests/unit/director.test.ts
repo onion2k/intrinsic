@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDirector, JUMP_LEG_SECONDS, SETTLE_QUIET_SECONDS, STEP, travelSteps } from "../../src/timeline/director";
+import { createDirector, JUMP_LEG_SECONDS, SETTLE_COMMIT, SETTLE_QUIET_SECONDS, STEP, travelSteps } from "../../src/timeline/director";
 import { holds, sample, type Timeline } from "../../src/timeline/timeline";
 
 // 120 bpm, four beats a hand-off: two seconds, 120 steps. Position is in
@@ -334,11 +334,32 @@ describe("scrubbing", () => {
     // A settle is short: under a second for the 0.3 of a chapter it had left to go.
     expect(path.length * STEP).toBeLessThan(1);
   });
-  it("settles backwards to the hold behind when that is nearer", () => {
+  it("settles back to the hold it left when the scrub went too little of the way", () => {
     const d = make();
-    d.scrub(1.2);
+    d.scrub(1.1);
     run(d, quiet + 400);
     expect(d.position).toBe(h[1]);
+  });
+  // A finger lifts once it has gone as far as it means to: half way, or less, it means the next
+  // chapter, and the film slipping back undoes the gesture (2026-12-12, on a phone).
+  it("settles on in the way it was scrubbed once past SETTLE_COMMIT of a chapter", () => {
+    const d = make();
+    d.scrub(SETTLE_COMMIT + 0.01);
+    run(d, quiet + 400);
+    expect(d.position).toBe(h[1]);
+    d.scrub(-(SETTLE_COMMIT + 0.01));
+    run(d, quiet + 400);
+    expect(d.position, "and backwards, the same").toBe(h[0]);
+    d.scrub(SETTLE_COMMIT - 0.01);
+    run(d, quiet + 400);
+    expect(d.position, "less than that slips back").toBe(h[0]);
+  });
+  it("takes the way of the last scrub, not of the whole gesture", () => {
+    const d = make();
+    d.scrub(0.9);
+    d.scrub(-0.5);
+    run(d, quiet + 400);
+    expect(d.position, "0.4 on, but moving back by more than SETTLE_COMMIT").toBe(h[0]);
   });
   it("keeps waiting while the scrubbing goes on", () => {
     const d = make();

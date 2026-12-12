@@ -14,8 +14,8 @@ Scene 2014. More about it, and what this site takes from it, is in
 ## What it is
 
 The page never scrolls. Your wheel or a swipe moves a playhead along a film of twenty-four
-chapters, and when you stop, the film settles on the nearest one. Each chapter is the same
-op-art figure in a different pose: round bands, a chequerboard, rows that slide, a floor
+chapters, and when you stop, the film settles on the chapter you were heading for. Each
+chapter is the same op-art figure in a different pose: round bands, a chequerboard, rows that slide, a floor
 running to a horizon, a screen of dots that draws a torus, a tunnel, spirals, triangles beating
 in moiré. Between two chapters, the figure changes one setting at a time, so you watch one
 drawing turn into the next rather than two pictures fading. The first two chapters are black
@@ -26,7 +26,7 @@ Nothing else is drawn over the film.
 
 ## Moving through it
 
-- **Wheel or swipe:** scrubs freely, then settles on the nearest chapter.
+- **Wheel or swipe:** scrubs freely, then settles on the chapter it was heading for (a nudge slips back).
 - **Arrow keys, Page Up and Page Down, Space:** a chapter at a time. **Home** and **End** go to
   the first and last.
 - **The rail** at the side: jump to any chapter.

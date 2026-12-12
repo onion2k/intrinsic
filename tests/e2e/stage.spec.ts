@@ -869,9 +869,10 @@ test.describe("without script", () => {
 // Free scrolling, the page's default since 2026-12-11 (`?scroll=chapters`, or the toggle at the
 // rail's foot, for a chapter at a time): the wheel scrubs the playhead, a chapter for
 // SCRUB_WHEEL_PX (800) of it, a hand-off played as far as the reader scrolls, and once the
-// wheel is quiet the film settles on the nearest chapter, where the hash follows. The toggle
+// wheel is quiet the film settles on a chapter, where the hash follows: on, the way it was
+// scrolled, once past SETTLE_COMMIT of the hand-off, else back. The toggle
 // is clicked as a reader does.
-test("scrolling freely, the wheel plays a hand-off part way, then the film settles on the nearest chapter", async ({ page }) => {
+test("scrolling freely, the wheel plays a hand-off part way, then the film settles on a chapter", async ({ page }) => {
   await open(page);
   const toggle = page.locator(".scroll-toggle");
   await expect(toggle, "the page opens scrolling freely").toHaveAttribute("aria-pressed", "true");
@@ -892,15 +893,19 @@ test("scrolling freely, the wheel plays a hand-off part way, then the film settl
   s = await state(page);
   expect(s).toMatchObject({ travelling: false, hold: "lattice", position: 1 });
   expect(new URL(page.url()).hash).toBe("#lattice");
-  await wheel(page, -0.3 * SCRUB_WHEEL_PX);
+  await wheel(page, -0.1 * SCRUB_WHEEL_PX);
   s = await state(page);
-  expect(s.position, "and back").toBeCloseTo(0.7, 2);
+  expect(s.position, "and back").toBeCloseTo(0.9, 2);
   await page.evaluate(() => window.__intrinsic!.step(120));
-  expect((await state(page)).hold, "settles forward again: 0.7 is nearer lattice").toBe("lattice");
+  expect((await state(page)).hold, "a nudge back, short of SETTLE_COMMIT, slips back to lattice").toBe("lattice");
+  await wheel(page, -0.3 * SCRUB_WHEEL_PX);
+  expect((await state(page)).position).toBeCloseTo(0.7, 2);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).hold, "0.3 back, past SETTLE_COMMIT, settles on back, though lattice is nearer").toBe("arrival");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await wheel(page, 0.4 * SCRUB_WHEEL_PX);
-  expect((await state(page)).hold, "by chapters, a wheel moves a whole chapter").toBe("shift");
+  expect((await state(page)).hold, "by chapters, a wheel moves a whole chapter").toBe("lattice");
 });
 
 test("?scroll=chapters opens a chapter at a time", async ({ page }) => {
@@ -917,10 +922,21 @@ test("scrolling freely, a swipe scrubs as far as the finger goes", async ({ page
   const h = await page.evaluate(() => innerHeight);
   await swipe(page, 0.8 * h, 0.3 * h);
   const s = await state(page);
-  expect(s.position, "half a screen up is a quarter of a chapter on: two screens a chapter").toBeCloseTo(0.25, 2);
+  expect(s.position, "half a screen up is half a chapter on: a screen a chapter").toBeCloseTo(0.5, 2);
   expect(s.travelling).toBe(true);
   await page.evaluate(() => window.__intrinsic!.step(120));
-  expect((await state(page)).travelling).toBe(false);
+  expect(await state(page), "and the film settles on, not back").toMatchObject({ travelling: false, hold: "lattice" });
+  // The report (2026-12-12): a swipe the height of the screen went half way and slipped back.
+  await swipe(page, 0.95 * h, 0.05 * h);
+  expect((await state(page)).position, "a swipe nearly the screen's height is nearly a chapter").toBeCloseTo(1.9, 2);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).hold).toBe("shift");
+  await swipe(page, 0.3 * h, 0.4 * h);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).hold, "a tenth of a screen down slips back").toBe("shift");
+  await swipe(page, 0.3 * h, 0.6 * h);
+  await page.evaluate(() => window.__intrinsic!.step(120));
+  expect((await state(page)).hold, "a third of a screen down settles back a chapter").toBe("lattice");
 });
 
 // Nothing is drawn over the picture (2026-12-12: the chapter is named in the header band, and the
