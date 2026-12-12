@@ -203,7 +203,8 @@ For anything new, check what it does:
 - **the words:** chapter ids equal in the timeline and `index.html`, same order; the picture
   reads each heading from the page and draws it only as the window: once it closes, and in
   every hand-off, the picture with words is the picture without
-- **the header and footer:** fixed and tilted over the stage, beneath the rail and the toggle;
+- **the header and footer:** fixed and tilted over the stage, running off the screen's edges (the
+  header off the top, the footer off the bottom, both off the sides), beneath the rail and the toggle;
   at every width, down to 320px, they cover no rail button, the toggle or a window's letters
 - **saved:** nothing. **scale:** 2× pixel ratio (capped). **phone:** 320px, 200% zoom, a slower GPU
 

@@ -848,7 +848,7 @@ test.describe("without script", () => {
   test("the words are all there and the stage is not", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("#stage")).toBeHidden();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Intrinsic");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Intrinsic Scroller");
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("contentinfo")).toContainText("Still");
     await expect(page.locator(".card")).toHaveCount(timeline.chapters.length);
@@ -948,13 +948,14 @@ test("on arrival the picture is seen through the heading's letters, then the hol
 // The header and footer (2026-12-11): the site's title and the credits on two angled bands
 // fixed over the stage. They are read by everyone, so they never cover the rail's buttons, the
 // scroll toggle or the window's letters: at each width, the middle and the corners of each are
-// what the page shows at that point, not a band. And each band is seen, not under the canvas.
+// what the page shows at that point, not a band. And each band is seen, not under the canvas,
+// and runs off its edges of the screen.
 test("the header and footer cover neither the rail, the toggle nor the window's letters", async ({ page }) => {
   await open(page);
   for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
     await page.setViewportSize(size);
     await frame(page);
-    await expect(page.getByRole("banner")).toContainText("Intrinsic");
+    await expect(page.getByRole("banner")).toContainText("Intrinsic Scroller");
     await expect(page.getByRole("contentinfo")).toContainText("Intrinsic Gravity");
     const covered = await page.evaluate(() => {
       const api = window.__intrinsic!;
@@ -977,6 +978,16 @@ test("the header and footer cover neither the rail, the toggle nor the window's 
         const r = b.querySelector("h1, p")!.getBoundingClientRect();
         if (!under(r.x + r.width / 2, r.y + r.height / 2)) out.push(`the ${b.className} is hidden at its own text`);
       }
+      // And they bleed (2026-12-12, the user's asking): the header off the top, left and right,
+      // the footer off the bottom, left and right, so the screen's corners left of the rail are
+      // each band's.
+      const [head, foot] = bands;
+      const edge = innerWidth - 46; // just left of the rail, 44 px
+      for (const [b, y] of [[head, 1], [foot, innerHeight - 1]] as const)
+        for (const x of [1, edge]) {
+          const el = document.elementFromPoint(x, y);
+          if (!el || !b!.contains(el)) out.push(`the ${b!.className} does not reach ${x},${y}`);
+        }
       const controls = Array.from(document.querySelectorAll<HTMLElement>(".rail button, .scroll-toggle"));
       for (const c of controls) {
         const r = c.getBoundingClientRect();

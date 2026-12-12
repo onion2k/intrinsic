@@ -228,10 +228,14 @@ a:focus-visible {
 
 /*
  * The site's title and its credits. Over the stage they are two bands, fixed and tilted, black
- * with a white rule along each edge (chosen from the mocks, 2026-12-11), between the canvas and
- * the rail: each stops at the rail, and is tilted about its middle, held down by half its rise
- * (tan 4 degrees is 0.07: 3.5vw either side) so neither end leaves the screen. Without the stage
- * they are the page's plain head and foot.
+ * with a white rule along its inner edge (chosen from the mocks, 2026-12-11), between the canvas
+ * and the rail. Since 2026-12-12, at the user's asking, they are larger and bleed: the header off
+ * the top, left and right, the footer off the bottom, left and right, the rail and the toggle
+ * drawn over them (they come later in the page). A band is 120vw wide, tilted about its middle,
+ * so an end rises or falls 60vw times tan 4 degrees (0.07), 4.2vw: the band is pushed off the
+ * screen by --band-bleed, more than that, and its padding brings its text back, clear of the
+ * rise at the text's own end (3.5vw) and of the rail on the right. Without the stage they are
+ * the page's plain head and foot.
  */
 .masthead,
 .credits {
@@ -250,7 +254,8 @@ a:focus-visible {
 
 .masthead h1 {
   margin: 0;
-  font-size: var(--step-1);
+  font-size: var(--step-2);
+  line-height: 1;
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: -0.01em;
@@ -258,7 +263,7 @@ a:focus-visible {
 
 .masthead p,
 .credits p {
-  font-size: 0.875rem;
+  font-size: var(--step-0);
 }
 
 .masthead p {
@@ -281,19 +286,25 @@ a:focus-visible {
 .has-stage .masthead,
 .has-stage .credits {
   position: fixed;
-  left: -4vw;
-  right: var(--rail-width);
-  padding-left: calc(4vw + var(--space-m));
-  border-block: var(--band-rule) solid var(--ink);
+  left: -10vw;
+  right: -10vw;
+  padding-left: calc(10vw + var(--space-m));
+  padding-right: calc(10vw + var(--rail-width) + var(--space-m));
   transform: rotate(var(--band-tilt));
 }
 
 .has-stage .masthead {
-  top: calc(var(--space-s) + 3.5vw);
+  top: calc(-1 * var(--band-bleed));
+  padding-top: calc(var(--band-bleed) + 3.5vw + var(--space-m));
+  padding-bottom: var(--space-m);
+  border-bottom: var(--band-rule) solid var(--ink);
 }
 
 .has-stage .credits {
-  bottom: calc(var(--space-s) + 3.5vw);
+  bottom: calc(-1 * var(--band-bleed));
+  padding-top: var(--space-m);
+  padding-bottom: calc(var(--band-bleed) + 3.5vw + var(--space-m));
+  border-top: var(--band-rule) solid var(--ink);
 }
 
 /* A phone: the title alone at the top, and the credits a line each at the foot. */

@@ -85,6 +85,8 @@
   /* The header's and footer's bands over the stage: their tilt, and the rules along their edges. */
   --band-tilt: -4deg;
   --band-rule: 3px;
+  /* How far each band is pushed off its edge of the screen: past an end's 4.2vw rise. */
+  --band-bleed: calc(6vw + 1rem);
   /* How much scroll each chapter takes: the length of the film on the page. */
   --chapter-length: 220vh;
 }
