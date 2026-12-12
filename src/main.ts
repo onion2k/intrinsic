@@ -88,9 +88,18 @@ let railButtons: HTMLButtonElement[] = [];
 let railMarker: HTMLElement | null = null;
 let setScrollFree = (on: boolean) => void (scrollFree = on);
 const announce = document.querySelector<HTMLElement>(".announce");
-// The header band's chapter (2026-12-12): its number, the count and its heading, eased in on
-// each arrival unless motion is reduced. The live region above speaks it; this is for the eye.
+// The header band's chapter (2026-12-12): its number, the count and its heading, eased in as
+// it changes unless motion is reduced. It follows the chapter nearest the playhead as the reader
+// scrolls (the user's asking), where the hash and the live region wait for rest: this is for
+// the eye, and a screen reader is not told of every chapter scrolled past.
 const here = document.querySelector<HTMLElement>(".masthead .here");
+let shown = -1;
+const followHere = () => {
+  if (!renderer) return;
+  const p = director.position;
+  const index = rests.reduce((best, r, i) => (Math.abs(r - p) < Math.abs(rests[best]! - p) ? i : best), 0);
+  if (index !== shown) showHere((shown = index), ids[index]!);
+};
 const showHere = (index: number, id: string) => {
   if (!here) return;
   here.hidden = false;
@@ -104,6 +113,7 @@ const headingOf = (id: string) =>
 
 // The page follows the film once it rests: the hash, the rail and the live region.
 const syncArrival = () => {
+  followHere();
   if (!renderer || director.travelling || director.hold === arrived) return;
   arrived = director.hold;
   const id = ids[arrived]!;
@@ -113,7 +123,6 @@ const syncArrival = () => {
   // the rail: so the rail brings the current tick into view (and nothing moves where all fit).
   railButtons[arrived]?.scrollIntoView({ block: "nearest" });
   if (announce) announce.textContent = `${headingOf(id)}, chapter ${arrived + 1} of ${ids.length}`;
-  showHere(arrived, id);
 };
 
 // The rail's marker sits where the playhead is, between the ticks, so a move reads as a move.

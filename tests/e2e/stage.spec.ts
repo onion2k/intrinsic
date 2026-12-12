@@ -778,6 +778,35 @@ test("the header band names the chapter the film rests on, its number large", as
   expect(big, "the number is the large part").toBeGreaterThan(name);
 });
 
+// And it follows the playhead as the reader scrolls (2026-12-12, the user's asking), not only once
+// the film rests: the chapter nearest the playhead, so past half way through a hand-off it is
+// the next one. The hash and the spoken announcement still wait for rest.
+test("the header band follows the nearest chapter while scrolling, before the film settles", async ({ page }) => {
+  await open(page);
+  const n = page.locator(".masthead .here .n");
+  await wheel(page, 0.3 * SCRUB_WHEEL_PX);
+  expect((await state(page)).travelling).toBe(true);
+  await expect(n).toHaveText("01");
+  await wheel(page, 0.4 * SCRUB_WHEEL_PX);
+  let s = await state(page);
+  expect(s.travelling, "still scrolling, not settled").toBe(true);
+  expect(s.position).toBeCloseTo(0.7, 2);
+  await expect(n).toHaveText("02");
+  await expect(page.locator(".masthead .here .name")).toHaveText((await page.locator('[data-chapter="lattice"] h2').textContent())!.trim());
+  expect(new URL(page.url()).hash, "the hash waits for rest").not.toBe("#lattice");
+  await wheel(page, -0.5 * SCRUB_WHEEL_PX);
+  await expect(n, "and back as the reader scrolls back").toHaveText("01");
+  // A move by chapters too: half way through, the band has turned to the next.
+  await page.evaluate(() => window.__intrinsic!.seek(0));
+  await page.evaluate(() => window.__intrinsic!.go(1));
+  for (let i = 0; i < 2000; i++) {
+    s = await page.evaluate(() => (window.__intrinsic!.step(1, false), window.__intrinsic!.state()));
+    if (s.position > 0.6) break;
+  }
+  expect(s.travelling).toBe(true);
+  await expect(n).toHaveText("02");
+});
+
 // While the page loads (2026-12-12, the user's asking): until the stage's first frame is drawn,
 // a spinner stands in for the page, so the cards meant for reading without the stage are not
 // flashed first. The script is held back here, so the wait is seen, then let go.

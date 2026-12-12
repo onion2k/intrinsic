@@ -191,9 +191,10 @@ For anything new, check what it does:
   goes at once, without script it never shows, and if the module never runs it goes after 15 s
 - **the context lost and restored:** `build()` makes every program and the target again
 - **a shader:** a flat field, so every `fwidth` has a floor (`tests/unit/shaders.test.ts`)
-- **the chapter in the band:** set on arrival at a hold (a move landing, a scrub settling, the
-  page opening), as the hash is: its number (two digits), the count and the section's heading,
-  read from the page; hidden without the stage. Nothing is drawn over the picture: on arrival
+- **the chapter in the band:** the chapter nearest the playhead, so it turns half way through a
+  hand-off, while scrolling or in a move, not waiting for rest as the hash and the live region
+  do: its number (two digits), the count and the section's heading, read from the page; hidden
+  without the stage. Nothing is drawn over the picture: on arrival
   it is the chapter's own scene, point for point (the window, the heading filling the screen,
   was dropped 2026-12-12)
 - **the words:** chapter ids equal in the timeline and `index.html`, same order
