@@ -5,8 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Intrinsic Scroller</title>
     <meta name="description" content="Draft: a scroll-led shader film." />
+    <!--
+      Until the stage draws its first frame the page shows a spinner, not the cards that are
+      only for reading without the stage. Set before the first paint, so it runs here and not
+      in the module, which runs after. src/main.ts takes it away; if the module never runs,
+      the page is given back after 15 seconds so it is never left blank.
+    -->
+    <script>
+      document.documentElement.classList.add("loading");
+      setTimeout(() => document.documentElement.classList.remove("loading"), 15000);
+    </script>
   </head>
   <body>
+    <div class="loader" role="status"><span class="loader-mark" aria-hidden="true"></span><span class="loader-label">Loading</span></div>
     <!--
       The site's title and its credits, on two angled bands fixed over the stage
       (src/styles/site.css); without the stage, a plain head and foot to the page.

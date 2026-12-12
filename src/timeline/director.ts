@@ -33,19 +33,28 @@ export function travelSteps(timeline: Timeline, from: number, to: number): numbe
   return legs * stepsFor(JUMP_LEG_SECONDS);
 }
 
-/** How long the window stays whole after an arrival, then how long it takes to ease away. */
+/**
+ * How long the window takes to ease in after an arrival (2026-12-12, the user's asking: it had
+ * opened at once, a cut), how long it then stays whole, and how long it takes to ease away.
+ */
+export const WINDOW_IN_SECONDS = 0.4;
 export const WINDOW_HOLD_SECONDS = 1.2;
 export const WINDOW_EASE_SECONDS = 0.8;
 
+const smooth = (t: number) => {
+  const c = Math.min(Math.max(t, 0), 1);
+  return c * c * (3 - 2 * c);
+};
+
 /**
- * The window this long after an arrival: 1 (the chapter's heading fills the screen, the
- * picture seen only through its letters) for WINDOW_HOLD_SECONDS, easing to 0 over
- * WINDOW_EASE_SECONDS. Before an arrival, or long after, 0.
+ * The window this long after an arrival: easing from 0 to 1 over WINDOW_IN_SECONDS, then 1 (the
+ * chapter's heading fills the screen, the picture seen only through its letters) for
+ * WINDOW_HOLD_SECONDS, easing to 0 over WINDOW_EASE_SECONDS. Before an arrival, or long after, 0.
  */
 export function windowAt(since: number): number {
   if (!(since >= 0)) return 0;
-  const t = Math.min(Math.max((since - WINDOW_HOLD_SECONDS) / WINDOW_EASE_SECONDS, 0), 1);
-  return 1 - t * t * (3 - 2 * t);
+  const out = (since - WINDOW_IN_SECONDS - WINDOW_HOLD_SECONDS) / WINDOW_EASE_SECONDS;
+  return smooth(since / WINDOW_IN_SECONDS) * (1 - smooth(out));
 }
 
 export interface DirectorOptions {

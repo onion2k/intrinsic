@@ -32,6 +32,9 @@ try {
 // The words stand without the picture: with no renderer the page stays as
 // it is without script.
 if (renderer) document.documentElement.classList.add("has-stage");
+// The spinner (index.html) stands until the stage's first frame is drawn, below; with no stage
+// there is nothing to wait for, and the cards are the page.
+else document.documentElement.classList.remove("loading");
 
 const palette = readPalette(
   getComputedStyle(document.documentElement),
@@ -265,6 +268,7 @@ motionQuery.addEventListener("change", () => director.setReducedMotion(motionQue
 resize();
 syncArrival();
 draw();
+document.documentElement.classList.remove("loading");
 requestAnimationFrame(loop);
 
 const api: TestApi = {

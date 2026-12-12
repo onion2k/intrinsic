@@ -20,7 +20,7 @@ rings of rest through a second act (drift, coil, spiral, prism, echo). Lattice's
 fold, a ripple or a whirlpool of it, and moire's triangles slide over themselves before rest. A hand-off
 moves the pose one parameter at a time in one drawing. The picture's only words are the window:
 on arrival the chapter's heading fills the screen, the picture seen only through its letters,
-each edged and lined, for two seconds. Over the stage two angled bands carry the site's title
+each edged and lined, easing in and out over two and a half seconds. Over the stage two angled bands carry the site's title
 and its credits. The first two chapters are black and white, their colour only the red, green and blue
 pulling apart (aberration); eleven later ones name a tone: a paper, three inks the figure chooses
 between by row, cell, band half or board, and an edge colour for borders. On black the inks add;
@@ -193,11 +193,14 @@ For anything new, check what it does:
   beat pulse; the steady aberration stays
 - **no script, or no WebGL2:** no stage, rail or input; the header, the cards and the footer
   stand alone and the document scrolls natively
+- **loading:** a spinner (`.loader`) covers the page from before its first paint (an inline
+  script in `index.html` sets `html.loading`) until the stage's first frame; with no WebGL2 it
+  goes at once, without script it never shows, and if the module never runs it goes after 15 s
 - **the context lost and restored:** `build()` makes every program and word
   texture again
 - **a shader:** a flat field, so every `fwidth` has a floor (`tests/unit/shaders.test.ts`)
 - **the window:** opened by an arrival at a hold (a move landing, a scrub settling, the page
-  opening), whole for 1.2 s and gone by 2 s; closed by a seek, a scrub or a move setting off; never
+  opening), easing in over 0.4 s, whole for 1.2 s and gone by 2.4 s (`windowAt()`); closed by a seek, a scrub or a move setting off; never
   in a hand-off (its program has none) or a frame a test holds. A heading the stage cannot fit is
   held to 0.9 of its width and 0.4 of its height (`windowSize()`)
 - **the words:** chapter ids equal in the timeline and `index.html`, same order; the picture

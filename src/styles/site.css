@@ -323,7 +323,59 @@ a:focus-visible {
   }
 }
 
+/*
+ * While the page loads (2026-12-12): a spinner over the page until the stage's first frame,
+ * so the cards, which are for reading without the stage, are not flashed first. Only while
+ * html has .loading, which index.html sets before the first paint and src/main.ts takes away;
+ * without script it is never set. Under reduced motion the ring stands still.
+ */
+.loader {
+  display: none;
+}
+
+.loading .loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.loading body > :not(.loader) {
+  visibility: hidden;
+}
+
+.loader-mark {
+  width: 3rem;
+  height: 3rem;
+  border: var(--band-rule) solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+.loader-label {
+  font-size: var(--step-0);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+@keyframes loader-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .loader-mark {
+    animation: loader-turn 0.8s linear infinite;
+  }
+
   html {
     scroll-behavior: smooth;
   }

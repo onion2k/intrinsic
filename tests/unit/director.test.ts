@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDirector, JUMP_LEG_SECONDS, SETTLE_QUIET_SECONDS, STEP, travelSteps, WINDOW_EASE_SECONDS, WINDOW_HOLD_SECONDS, windowAt } from "../../src/timeline/director";
+import { createDirector, JUMP_LEG_SECONDS, SETTLE_QUIET_SECONDS, STEP, travelSteps, WINDOW_EASE_SECONDS, WINDOW_HOLD_SECONDS, WINDOW_IN_SECONDS, windowAt } from "../../src/timeline/director";
 import { holds, sample, type Timeline } from "../../src/timeline/timeline";
 
 // 120 bpm, four beats a hand-off: two seconds, 120 steps. Position is in
@@ -393,16 +393,21 @@ describe("scrubbing", () => {
   });
 });
 
-// The window: on arriving at a chapter its heading fills the screen, the picture seen only
-// through the letters, for WINDOW_HOLD_SECONDS, then eases away over WINDOW_EASE_SECONDS. Only
+// The window: on arriving at a chapter its heading eases in over WINDOW_IN_SECONDS (since
+// 2026-12-12, at the user's asking: it had opened at once), fills the screen, the picture seen
+// only through the letters, for WINDOW_HOLD_SECONDS, then eases away over WINDOW_EASE_SECONDS. Only
 // an arrival opens it: never a seek, a scrub, a move under way or reduced motion.
 describe("the window", () => {
   const steps = (s: number) => Math.round(s / STEP);
-  it("eases from whole to none after the hold, and is whole at the moment of arrival", () => {
-    expect(windowAt(0)).toBe(1);
-    expect(windowAt(WINDOW_HOLD_SECONDS)).toBe(1);
-    expect(windowAt(WINDOW_HOLD_SECONDS + WINDOW_EASE_SECONDS / 2)).toBeCloseTo(0.5, 9);
-    expect(windowAt(WINDOW_HOLD_SECONDS + WINDOW_EASE_SECONDS)).toBe(0);
+  it("eases in from none on arrival, is whole for the hold, then eases away", () => {
+    const whole = WINDOW_IN_SECONDS;
+    expect(WINDOW_IN_SECONDS).toBeGreaterThan(0);
+    expect(windowAt(0)).toBe(0);
+    expect(windowAt(WINDOW_IN_SECONDS / 2)).toBeCloseTo(0.5, 9);
+    expect(windowAt(whole)).toBe(1);
+    expect(windowAt(whole + WINDOW_HOLD_SECONDS)).toBe(1);
+    expect(windowAt(whole + WINDOW_HOLD_SECONDS + WINDOW_EASE_SECONDS / 2)).toBeCloseTo(0.5, 9);
+    expect(windowAt(whole + WINDOW_HOLD_SECONDS + WINDOW_EASE_SECONDS)).toBe(0);
     expect(windowAt(Infinity)).toBe(0);
     expect(windowAt(-1)).toBe(0);
   });
@@ -414,24 +419,29 @@ describe("the window", () => {
     expect(d.window).toBe(0);
     run(d, ONE);
     expect(d.travelling).toBe(false);
+    expect(d.window).toBeGreaterThan(0);
+    expect(d.window, "not whole on landing: it eases in").toBeLessThan(1);
+    run(d, steps(WINDOW_IN_SECONDS));
     expect(d.window).toBe(1);
     run(d, steps(WINDOW_HOLD_SECONDS + WINDOW_EASE_SECONDS) + 1);
     expect(d.window).toBe(0);
   });
   it("opens on the first chapter when asked to, as the page does", () => {
     const d = createDirector(tl, { reducedMotion: false, windowOnOpen: true });
+    expect(d.window).toBe(0);
+    run(d, steps(WINDOW_IN_SECONDS));
     expect(d.window).toBe(1);
   });
   it("is closed by a seek, by scrubbing, and by a move setting off", () => {
     const d = make();
     d.go(1);
-    run(d, ONE + 1);
+    run(d, ONE + 1 + steps(WINDOW_IN_SECONDS));
     expect(d.window).toBe(1);
     d.seek(h[1]!);
     expect(d.window).toBe(0);
     d.go(1);
     run(d, ONE * 2);
-    expect(d.window).toBe(1);
+    expect(d.window).toBeGreaterThan(0);
     d.scrub(0.2);
     expect(d.window).toBe(0);
     d.go(-1);

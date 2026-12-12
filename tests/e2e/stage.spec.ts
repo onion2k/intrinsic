@@ -501,7 +501,7 @@ test("changing a section's heading changes the window's letters", async ({ page 
     api.seek(api.holdPosition("arrival"));
     api.go(1);
     for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(1);
+    api.step(24); // 0.4 s: the window eased in
     const rect = api.lettersRect("lattice");
     const before = api.measureRect(rect, { grid: 48 })!.values;
     document.querySelector('[data-chapter="lattice"] h2')!.textContent = "MMMM WWWW MMMM";
@@ -539,8 +539,8 @@ test("after the window closes, and through every hand-off, no words are drawn", 
     api.seek(api.holdPosition("orbit"));
     api.go(1);
     for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(126, false);
-    out.push({ at: `shade, 2.1 s after arriving (window ${api.state().window})`, differ: differ(() => api.step(0)) });
+    api.step(150, false);
+    out.push({ at: `shade, 2.5 s after arriving (window ${api.state().window})`, differ: differ(() => api.step(0)) });
     return out;
   });
   for (const p of r) expect(p.differ, `${p.at}: points the words change`).toBe(0);
@@ -560,7 +560,7 @@ test("on arrival the window's letters carry their border, white edged in black",
     api.seek(api.holdPosition("orbit"));
     api.go(1);
     for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(1);
+    api.step(24); // 0.4 s: the window eased in
     const rect = api.lettersRect("shade");
     const on = api.measureRect(rect, { output: true, grid: 96 })!;
     api.setBorder(false);
@@ -843,6 +843,44 @@ test.describe("with reduced motion", () => {
   });
 });
 
+// While the page loads (2026-12-12, the user's asking): until the stage's first frame is drawn,
+// a spinner stands in for the page, so the cards meant for reading without the stage are not
+// flashed first. The script is held back here, so the wait is seen, then let go.
+test("while the page loads, a spinner stands in for the cards, and goes with the first frame", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/assets/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/?test", { waitUntil: "commit" });
+  await expect(page.locator(".loader")).toBeVisible();
+  await expect(page.locator(".card").first()).toBeHidden();
+  await expect(page.locator(".masthead")).toBeHidden();
+  release();
+  await page.waitForFunction(() => document.documentElement.classList.contains("has-stage"));
+  await expect(page.locator(".loader")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("loading"))).toBe(false);
+  await expect(page.locator(".masthead")).toBeVisible();
+});
+
+// Without WebGL2 the script runs and finds no stage: the spinner goes at once, and the cards
+// stand, as they do without script.
+test("without WebGL2, the spinner goes and the cards stand", async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === "webgl2" ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof get;
+  });
+  await page.goto("/");
+  // Well inside index.html's 15 s fallback, so this is main.ts taking it away.
+  await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 5000 });
+  await expect(page.locator(".loader")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("has-stage"))).toBe(false);
+  for (const card of await page.locator(".card").all()) await expect(card).toBeVisible();
+});
+
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
   test("the words are all there and the stage is not", async ({ page }) => {
@@ -854,6 +892,7 @@ test.describe("without script", () => {
     await expect(page.locator(".card")).toHaveCount(timeline.chapters.length);
     for (const card of await page.locator(".card").all()) await expect(card).toBeVisible();
     await expect(page.locator(".rail")).toHaveCount(0);
+    await expect(page.locator(".loader"), "no spinner: nothing would take it away").toBeHidden();
     // Criterion 11: the document scrolls natively.
     expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
     await page.mouse.move(100, 100);
@@ -930,14 +969,18 @@ test("on arrival the picture is seen through the heading's letters, then the hol
     api.seek(api.holdPosition("floor"));
     api.go(1);
     for (let i = 0; i < 3000 && api.state().travelling; i++) api.step(1, false);
-    api.step(1);
+    api.step(6); // 0.1 s after landing: the window part way in (2026-12-12, the user's asking)
+    const landing = api.state().window;
+    api.step(18); // 0.4 s in all: eased in
     const inked = (values: readonly number[]) => values.filter((v) => v > 0.5).length / values.length;
     const opened = { window: api.state().window, inked: inked(api.measure()!.values), plain: inked(api.measureScene("whirl")!.values) };
-    api.step(120);
+    api.step(130); // past the hold and the ease away: 0.4 + 1.2 + 0.8 s in all
     const here = api.measure()!.values;
     const own = api.measureScene("whirl")!.values;
-    return { opened, closed: { window: api.state().window, differ: here.filter((v, i) => Math.abs(v - own[i]!) > 0.5).length / here.length } };
+    return { landing, opened, closed: { window: api.state().window, differ: here.filter((v, i) => Math.abs(v - own[i]!) > 0.5).length / here.length } };
   });
+  expect(r.landing, "it eases in: 0.1 s after the move lands, part way").toBeGreaterThan(0);
+  expect(r.landing, "it eases in: 0.1 s after the move lands, part way").toBeLessThan(0.5);
   expect(r.opened.window).toBe(1);
   expect(r.opened.inked, `inked through the letters (the plain hold: ${r.opened.plain})`).toBeGreaterThan(0);
   expect(r.opened.inked).toBeLessThan(r.opened.plain / 2);
