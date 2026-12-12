@@ -279,7 +279,9 @@ project's answers:
 - **Stale after:** 30 days
 
 Straight to the default branch or by PR is the remote's to say, read each time.
-The remote is `origin`, https://github.com/onion2k/intrinsic, private.
+The remote is `origin`, https://github.com/onion2k/intrinsic, public since 2026-12-12. Every
+push to `main` is built and published to https://onion2k.github.io/intrinsic/ by
+`.github/workflows/pages.yml` (no tests there: the full check is run before landing).
 
 ## Who uses it
 
