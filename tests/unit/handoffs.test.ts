@@ -3,16 +3,12 @@ import { handoffKeys, handoffs } from "../../src/scenes/handoffs";
 import { sceneIds } from "../../src/scenes";
 import { poseFields, poses, slices } from "../../src/scenes/poses";
 
-// A hand-off is src/scenes/handoffs/<from>-<to>.glsl, and the registry maps
-// "<from>><to>" to its source. A file the registry forgets, or a key with no
-// file, is a hand-off that never plays or a build that breaks.
-const files = import.meta.glob<string>("/src/scenes/handoffs/*.glsl", { query: "?raw", import: "default", eager: true });
-
+// A hand-off is a row of slices in src/scenes/poses.ts, keyed "<from>><to>", and its shader is
+// written from that row (src/gl/sources.ts). A key naming no scene is a build that breaks.
 describe("the hand-off registry", () => {
-  it("has a key for every file and a file for every key", () => {
-    const fromFiles = Object.keys(files).map((f) => f.split("/").at(-1)!.replace(/\.glsl$/, "").replace("-", ">"));
-    expect(fromFiles.length).toBeGreaterThanOrEqual(4);
-    expect([...handoffKeys].sort()).toEqual(fromFiles.sort());
+  it("has a hand-off for every row of slices", () => {
+    expect([...handoffKeys].sort()).toEqual(Object.keys(slices).sort());
+    expect(handoffKeys.length).toBeGreaterThanOrEqual(4);
   });
   it("names scenes that exist", () => {
     for (const key of handoffKeys) {
@@ -33,10 +29,9 @@ describe("the hand-off registry", () => {
 
 // A hand-off is the figure's pose moving, one parameter at a time: each is A's value
 // before its slice and B's after it, and no two slices overlap, so the reader is never
-// shown two things changing at once. The table is in TypeScript (src/scenes/poses.ts)
-// and said again in each hand-off's shader, and the two are held equal here.
+// shown two things changing at once. The table is in src/scenes/poses.ts, and each
+// hand-off's shader is written from it: what the shader says is read back here.
 describe("a hand-off changes one thing at a time", () => {
-  const keyOf = (file: string) => file.split("/").at(-1)!.replace(/\.glsl$/, "").replace("-", ">");
   const shaderSlices = (source: string) =>
     [...source.matchAll(/P\.(\w+) = mix\(A\.\w+, B\.\w+, ramp\(t, ([0-9.]+), ([0-9.]+)\)\);/g)].map((m) => ({ param: m[1], from: Number(m[2]), to: Number(m[3]) }));
 
@@ -63,15 +58,18 @@ describe("a hand-off changes one thing at a time", () => {
       expect([...moved].sort(), key).toEqual(poseFields.filter((f) => a![f] !== b![f]).sort());
     }
   });
-  it("is said the same in each hand-off's shader", () => {
-    for (const [file, source] of Object.entries(files)) {
-      expect(shaderSlices(source), file).toEqual(slices[keyOf(file)]!.map((s) => ({ ...s })));
+  it("is what each hand-off's written shader does, slice for slice, in order", () => {
+    for (const [key, source] of Object.entries(handoffs)) {
+      expect(shaderSlices(source), key).toEqual(slices[key]!.map((s) => ({ ...s })));
+      const [from, to] = key.split(">") as [string, string];
+      expect(source, key).toContain(`Pose A = POSE_${from.toUpperCase()};`);
+      expect(source, key).toContain(`Pose B = POSE_${to.toUpperCase()};`);
     }
   });
   it("sets no parameter of the pose except through a slice", () => {
-    for (const [file, source] of Object.entries(files)) {
+    for (const [key, source] of Object.entries(handoffs)) {
       const assigned = [...source.matchAll(/\bP\.(\w+) =/g)].length;
-      expect(assigned, file).toBe(shaderSlices(source).length);
+      expect(assigned, key).toBe(shaderSlices(source).length);
     }
   });
 });

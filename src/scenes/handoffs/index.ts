@@ -1,58 +1,16 @@
-// Every hand-off the timeline may use: one drawing for each neighbouring
-// pair of scenes, keyed "<from>><to>" by scene id, in a file named
-// <from>-<to>.glsl beside this. A hand-off defines
-//   float handoff(vec2 p, Side a, Side b, float t)  signed field; field_<from> at t = 0, field_<to> at t = 1
-// validateTimeline() refuses a timeline with an adjacent pair that is not
-// here, so a new order of chapters fails loudly rather than drawing a cut.
-// A new hand-off is added here and nowhere else.
+// Every hand-off the timeline may use: one drawing for each neighbouring pair of scenes, keyed
+// "<from>><to>" by scene id, written from its row of slices in ../poses.ts (src/gl/sources.ts):
+//   float handoff(vec2 p, Side a, Side b, float t)  the figure at <from>'s pose at t = 0, <to>'s at t = 1
+// validateTimeline() refuses a timeline with an adjacent pair that is not here, so a new order of
+// chapters fails loudly rather than drawing a cut. A new hand-off is a row in ../poses.ts.
 
-import bloomEcho from "./bloom-echo.glsl?raw";
-import coilLagoon from "./coil-lagoon.glsl?raw";
-import conveyorOrbit from "./conveyor-orbit.glsl?raw";
-import driftCoil from "./drift-coil.glsl?raw";
-import echoTide from "./echo-tide.glsl?raw";
-import floorWhirl from "./floor-whirl.glsl?raw";
-import gridShift from "./grid-shift.glsl?raw";
-import kaleidoDrift from "./kaleido-drift.glsl?raw";
-import lagoonSpiral from "./lagoon-spiral.glsl?raw";
-import moireRings from "./moire-rings.glsl?raw";
-import orbitShade from "./orbit-shade.glsl?raw";
-import prismBloom from "./prism-bloom.glsl?raw";
-import ringsGrid from "./rings-grid.glsl?raw";
-import shadeSkin from "./shade-skin.glsl?raw";
-import shiftWeave from "./shift-weave.glsl?raw";
-import skinSlice from "./skin-slice.glsl?raw";
-import sliceTunnel from "./slice-tunnel.glsl?raw";
-import spiralVortex from "./spiral-vortex.glsl?raw";
-import tideMoire from "./tide-moire.glsl?raw";
-import tunnelKaleido from "./tunnel-kaleido.glsl?raw";
-import vortexPrism from "./vortex-prism.glsl?raw";
-import weaveFloor from "./weave-floor.glsl?raw";
-import whirlConveyor from "./whirl-conveyor.glsl?raw";
+import { handoffBody } from "../../gl/sources";
+import { slices } from "../poses";
 
-export const handoffs: Readonly<Record<string, string>> = {
-  "rings>grid": ringsGrid,
-  "grid>shift": gridShift,
-  "shift>weave": shiftWeave,
-  "weave>floor": weaveFloor,
-  "floor>whirl": floorWhirl,
-  "whirl>conveyor": whirlConveyor,
-  "conveyor>orbit": conveyorOrbit,
-  "orbit>shade": orbitShade,
-  "shade>skin": shadeSkin,
-  "skin>slice": skinSlice,
-  "slice>tunnel": sliceTunnel,
-  "tunnel>kaleido": tunnelKaleido,
-  "kaleido>drift": kaleidoDrift,
-  "drift>coil": driftCoil,
-  "coil>lagoon": coilLagoon,
-  "lagoon>spiral": lagoonSpiral,
-  "spiral>vortex": spiralVortex,
-  "vortex>prism": vortexPrism,
-  "prism>bloom": prismBloom,
-  "bloom>echo": bloomEcho,
-  "echo>tide": echoTide,
-  "tide>moire": tideMoire,
-  "moire>rings": moireRings,
-};
+export const handoffs: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(slices).map(([key, list]) => {
+    const [from, to] = key.split(">") as [string, string];
+    return [key, handoffBody(from, to, list)];
+  }),
+);
 export const handoffKeys: readonly string[] = Object.keys(handoffs);

@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { poseFields, poses } from "../../src/scenes/poses";
-import { sceneIds } from "../../src/scenes";
+import { glslFloat, sceneSource } from "../../src/gl/sources";
+import { NEUTRAL, pose, poseFields, poses } from "../../src/scenes/poses";
+import { sceneIds, scenes } from "../../src/scenes";
 
-// A scene is the figure at a pose, and the pose is said twice: as a constant in
-// the scene's shader (what is drawn) and as numbers in src/scenes/poses.ts (what
-// a table of hand-offs is checked against). A drift between the two would make
-// that table prove nothing, so they are held equal here, as the registry is.
-const scenes = import.meta.glob<string>("/src/scenes/*.frag", { query: "?raw", import: "default", eager: true });
+// A scene is the figure at a pose, said once in src/scenes/poses.ts as its differences from a
+// neutral pose; its shader's pose constant is written from it (src/gl/sources.ts), and read back
+// here, field by field in the struct's order.
 const prelude = Object.entries(import.meta.glob<string>("/src/gl/shaders/prelude.glsl", { query: "?raw", import: "default", eager: true }))[0]![1];
 
 function shaderPose(id: string): number[] {
-  const text = Object.entries(scenes).find(([f]) => f.endsWith(`/${id}.frag`))?.[1] ?? "";
+  const text = scenes[id] ?? "";
   const m = text.match(/const Pose POSE_[A-Z]+ = Pose\(([^)]*)\)/);
   expect(m, `${id}.frag has a pose constant`).not.toBeNull();
   return m![1]!.split(",").map((n) => Number(n.trim()));
@@ -20,12 +19,23 @@ describe("the poses", () => {
   it("has a pose for every scene and a scene for every pose", () => {
     expect(Object.keys(poses).sort()).toEqual([...sceneIds].sort());
   });
-  it("says each scene's pose the same in the shader and in TypeScript", () => {
+  it("writes each scene's pose into its shader, field by field", () => {
     for (const id of sceneIds) {
       const fromShader = shaderPose(id);
       expect(fromShader.every(Number.isFinite), id).toBe(true);
       expect(fromShader, id).toEqual(poseFields.map((f) => poses[id]![f]));
     }
+  });
+  it("starts each scene from the neutral pose, changing only what it names", () => {
+    expect(pose({})).toEqual(NEUTRAL);
+    expect(pose({ twirl: 1 })).toEqual({ ...NEUTRAL, twirl: 1 });
+    expect(Object.keys(NEUTRAL)).toEqual([...poseFields]);
+  });
+  it("writes numbers as GLSL floats, and refuses a pose missing a field by its name", () => {
+    expect([glslFloat(1), glslFloat(0), glslFloat(0.35), glslFloat(24)]).toEqual(["1.0", "0.0", "0.35", "24.0"]);
+    expect(() => glslFloat(Number.NaN)).toThrow();
+    const { glide: _, ...short } = NEUTRAL;
+    expect(() => sceneSource("odd", short, poseFields)).toThrow(/"odd".*"glide"/);
   });
   it("lists the fields in the order the shader's struct has them", () => {
     const body = prelude.match(/struct Pose \{([^}]*)\}/)![1]!;

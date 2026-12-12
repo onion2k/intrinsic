@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { scenes } from "../../src/scenes";
+import { handoffs } from "../../src/scenes/handoffs";
 
 // A bare fwidth can be 0 where a field is flat, and smoothstep(0, 0, d) is
 // undefined: SwiftShader returns NaN, which drew hairlines through the
 // orbit scene. Every fwidth is held to a floor.
 const files = import.meta.glob<string>("/src/**/*.{frag,vert,glsl}", { query: "?raw", import: "default", eager: true });
-const sources = Object.entries(files).map(([file, text]) => ({ file, text }));
+// The hand-written shaders, and the scenes' and hand-offs' text written from the pose tables.
+const sources = [
+  ...Object.entries(files).map(([file, text]) => ({ file, text })),
+  ...Object.entries(scenes).map(([id, text]) => ({ file: `scene ${id}`, text })),
+  ...Object.entries(handoffs).map(([key, text]) => ({ file: `hand-off ${key}`, text })),
+];
 
 describe("shaders", () => {
   it("finds the shaders it checks", () => {
-    expect(sources.length).toBeGreaterThanOrEqual(7);
+    expect(Object.keys(files).length, "hand-written").toBeGreaterThanOrEqual(5);
+    expect(sources.length).toBeGreaterThanOrEqual(5 + 2 * 4);
   });
   it("never uses fwidth without a floor", () => {
     for (const { file, text } of sources) {
@@ -30,10 +38,10 @@ describe("shaders", () => {
     for (const gone of ["PULL", "wordsPull", "pull;"]) expect(prelude, gone).not.toContain(gone);
   });
   it("draws every scene through the figure, as a pose of its own", () => {
-    for (const [file, text] of Object.entries(files)) {
-      if (!/\/src\/scenes\/[a-z]+\.frag$/.test(file)) continue;
-      expect(text, file).toMatch(/const Pose POSE_[A-Z]+ = Pose\(/);
-      expect(text, file).toMatch(/figure\(p0, POSE_[A-Z]+, s\)/);
+    expect(Object.keys(scenes).length).toBeGreaterThanOrEqual(4);
+    for (const [id, text] of Object.entries(scenes)) {
+      expect(text, id).toMatch(/const Pose POSE_[A-Z]+ = Pose\(/);
+      expect(text, id).toMatch(/figure\(p0, POSE_[A-Z]+, s\)/);
     }
   });
 });

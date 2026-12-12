@@ -90,7 +90,7 @@ export function validateTimeline(
     if (!to) return;
     const key = handoffKeyOf(from, to);
     if (!knownHandoffs.includes(key)) {
-      throw new Error(`Chapters "${from.id}" and "${to.id}" have no hand-off "${key}": add src/scenes/handoffs/${from.scene}-${to.scene}.glsl and register it`);
+      throw new Error(`Chapters "${from.id}" and "${to.id}" have no hand-off "${key}": add a row of slices for "${key}" in src/scenes/poses.ts`);
     }
   });
 }

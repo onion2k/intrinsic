@@ -46,7 +46,7 @@ test.describe("at 320 by 640", () => {
 
 // Each hand-off at five points through it, one picture each and one sheet
 // per hand-off, to be looked at. Named by the scenes' ids, as the hand-off's
-// own file is (src/scenes/handoffs/<from>-<to>.glsl), after the project.
+// row of slices is in src/scenes/poses.ts.
 const HANDOFF_T = [0.1, 0.3, 0.5, 0.7, 0.9];
 
 test("pictures of each hand-off", async ({ page, context }, info) => {

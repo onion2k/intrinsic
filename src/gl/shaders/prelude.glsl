@@ -351,8 +351,8 @@ const float MORPH_LEN = 5.0;       // cells from crest to crest of the wave a ce
 const float MORPH_RATE = 0.2;      // crests a second
 const float GLIDE_REACH = 0.6;     // how far the echo's centre glides either way, in bands
 const float GLIDE_RATE = 0.35;     // radians of its swing a second
-const float BORDER_WIDTH = 0.022;
-const float ARC_STRETCH = 1.5;     // the truchet's measure, stretched: its arcs a third of a tile wide  // a border at its full width, in frame units: a few pixels
+const float BORDER_WIDTH = 0.022;  // a border at its full width, in frame units: a few pixels
+const float ARC_STRETCH = 1.5;     // the truchet's measure, stretched: its arcs a third of a tile wide
 
 vec2 warpPlane(vec2 ps, Pose P) {
   if (P.kaleido > 0.0) {
@@ -386,21 +386,41 @@ vec2 warpPlane(vec2 ps, Pose P) {
   return ps;
 }
 
-// The figure at a point of the frame in a pose.
-float figure(vec2 p, Pose P, Side s) {
-  // The board's swell around its centre, then the figure's own coordinates: the flat screen,
-  // turning, or the same screen wrapped about the centre (polar), and every step between, by
-  // mixing the coordinates themselves. A wrap has a seam; the angle is taken two ways, with
-  // the cut on opposite sides, and the smaller change across a pixel is the true one.
+// ---- The figure, in the steps it is drawn in -------------------------------------------------
+// Every chapter is figure() at a pose (src/scenes/poses.ts; docs/figure.md says what each field
+// does). It is drawn in steps, each handing its coordinates to the next. A field is only ever
+// mixed into coordinates or a measure, never as a blend of two finished pictures, which half way
+// has edges everywhere and pops:
+//   figurePlane()    the frame's point on the plane: the swell, warpPlane(), the turn, the
+//                    scale, the rows' slide and the travel
+//   figureWrap()     the plane wrapped about the centre into the tunnel (polar), its flow, the
+//                    spiral
+//   figureTorus()    the coordinates laid on the torus's surface, where solid or skin ask for it
+// then one of
+//   figureCells()    a screen: a dot or a square at each cell, sized by the wave or the light
+//   figureBands()    bands by the measure (shape), cut by a crossing set (cross) into a board,
+//                    bent into arcs, echoed, inked; the floor's horizon and the torus's rims
+
+// The frame's point on the flat plane.
+struct Plane {
+  vec2 ps;       // the point after the swell and the warps, in frame units
+  vec2 flatQ;    // the flat screen's coordinates, in bands: turned, scaled, slid and carried
+  float turn;    // the figure's slow turn
+  float row;     // the board's row the point is in, before the slide
+  vec2 carried;  // how far the travel has carried the plane
+  float horizon; // 1 on the floor's horizon, 0 away from it
+};
+
+Plane figurePlane(vec2 p, Pose P, Side s) {
+  Plane pl;
+  // The board's swell around its centre.
   vec2 ps = p / (1.0 + P.swell * (0.6 + 1.4 * s.local) * exp(-dot(p, p) * 2.2));
   // The floor's horizon: its cells there are smaller than a pixel and alias into bars, so the
-  // plane fades to paper across it, a dark line where floor and ceiling meet (below).
-  float horizon = P.persp * (1.0 - smoothstep(0.02, 0.11, abs(ps.y)));
+  // plane fades to paper across it, a dark line where floor and ceiling meet (figureBands()).
+  pl.horizon = P.persp * (1.0 - smoothstep(0.02, 0.11, abs(ps.y)));
   ps = warpPlane(ps, P);
   float turn = figureTurn(s);
   vec2 flatQ = rot(turn) * ps * P.scale;
-  gInk = 0.0;
-  gEdge = P.border * BORDER_WIDTH;
   // The rows, two squares tall and edged where the board's crossing bands are, slide to and fro,
   // each against its neighbours. Bounded and on the clock, so a move never sweeps faster for a
   // film long played.
@@ -416,6 +436,31 @@ float figure(vec2 p, Pose P, Side s) {
     carried = vec2(P.travel * (travelTime * TRAVEL_RATE - floor(uClock0 * TRAVEL_RATE * CELL) / CELL));
     flatQ += carried;
   }
+  pl.ps = ps;
+  pl.flatQ = flatQ;
+  pl.turn = turn;
+  pl.row = row;
+  pl.carried = carried;
+  return pl;
+}
+
+// The figure's own coordinates, in bands: the flat screen's, the tunnel's or the torus's.
+struct Coords {
+  vec2 q;          // the coordinates
+  vec2 q2;         // the same with the angle's seam on the opposite side
+  vec2 dq;         // their change across a pixel: the smaller of the two, the seamless one
+  float bandDepth; // the tunnel's depth, less the whole bands flowed before the move began
+  float onSkin;    // how far the coordinates lie on the torus's surface
+  float perCell;   // a pixel's size, in the coordinates
+  Torus T;         // the torus at the point, where the pose draws one
+};
+
+// The flat screen, or the same screen wrapped about the centre into the tunnel (polar), and every
+// step between, by mixing the coordinates themselves. A wrap has a seam: the angle is taken two
+// ways, with the cut on opposite sides, and the smaller change across a pixel is the true one.
+Coords figureWrap(Plane pl, Pose P, Side s) {
+  Coords c;
+  vec2 ps = pl.ps;
   float rad = max(length(ps), 1e-3);
   // While the flow stands still it stands where the move began; a move is at most a few seconds
   // long, and the bound keeps a stale move clock (a jump of several chapters) from making the
@@ -429,93 +474,115 @@ float figure(vec2 p, Pose P, Side s) {
   // The screen and the bands repeat every whole band (a cell's ink every two cells, which is one
   // band), so the whole bands flowed before the move began are taken away: the same picture
   // wherever the figure rests, and through a move a drift of at most a few bands.
-  float bandDepth = depth + floor(uClock0 * TUNNEL_RATE);
+  c.bandDepth = depth + floor(uClock0 * TUNNEL_RATE);
   // The spiral: the angle gains the depth, so a cell (and a band) of the tunnel leans into an arm.
   // The tunnel's depth without its flow: the flow grows with the clock, and through a hand-off
   // the arms move at the spiral's rate times it, so the longer the film had played the faster
   // they whirled (measured: the worst jump rose with each later run). So the arms stand, turning
   // with the figure, and the flowing rings crawl out along them.
   float spin = P.spiral * SPIRAL_K * (log(rad) * P.aspect / TAU + TUNNEL_SHIFT);
-  float ang = (atan(ps.y, ps.x) + turn) / TAU * P.aspect + twist + spin;
-  float ang2 = (atan(-ps.y, -ps.x) + turn) / TAU * P.aspect + twist + spin;
-  vec2 q = mix(flatQ, vec2(bandDepth, ang), P.polar);
-  vec2 q2 = mix(flatQ, vec2(bandDepth, ang2), P.polar);
-  // The torus, only where the pose asks for it: the march is the dearest thing in the figure.
-  // Its surface's coordinates are mixed into the screen's as the tunnel's are, through its cover,
-  // so off it the screen stays flat and at its edge the two meet over a couple of cells.
-  Torus T = Torus(0.0, vec2(0.0), vec2(0.0), 0.0);
-  if (P.solid > 0.0 || P.skin > 0.0) T = torusAt(ps, turn, P.tilt);
+  float ang = (atan(ps.y, ps.x) + pl.turn) / TAU * P.aspect + twist + spin;
+  float ang2 = (atan(-ps.y, -ps.x) + pl.turn) / TAU * P.aspect + twist + spin;
+  c.q = mix(pl.flatQ, vec2(c.bandDepth, ang), P.polar);
+  c.q2 = mix(pl.flatQ, vec2(c.bandDepth, ang2), P.polar);
+  c.dq = vec2(0.0);
+  c.onSkin = 0.0;
+  c.perCell = 0.0;
+  c.T = Torus(0.0, vec2(0.0), vec2(0.0), 0.0);
+  return c;
+}
+
+// The torus, only where the pose asks for it: the march is the dearest thing in the figure.
+// Its surface's coordinates are mixed into the screen's as the tunnel's are, through its cover,
+// so off it the screen stays flat and at its edge the two meet over a couple of cells.
+void figureTorus(inout Coords c, Plane pl, Pose P) {
+  if (P.solid > 0.0 || P.skin > 0.0) c.T = torusAt(pl.ps, pl.turn, P.tilt);
   // The screen (dots, or square cells) does not slide from flat onto the surface: mixed, a cell
   // is stretched between the two across the whole torus and through its hole. The dots on the
-  // torus shrink to nothing (skinDip, below), the coordinates change over the tenth of the
-  // move where nothing is drawn, and the dots grow back lying on it. The bands mix as before.
+  // torus shrink to nothing (skinDip, in figureCells()), the coordinates change over the tenth
+  // of the move where nothing is drawn, and the dots grow back lying on it. The bands mix as
+  // before.
   bool screen = P.rounding > 0.0 || P.tone > 0.0;
-  float onSkin = (screen ? smoothstep(0.45, 0.55, P.skin) : P.skin) * T.cover;
-  q = mix(q, T.q, onSkin);
-  q2 = mix(q2, T.q2, onSkin);
-  vec2 dq = min(max(fwidth(q), vec2(1e-5)), max(fwidth(q2), vec2(1e-5)));
-  float perCell = max(max(dq.x, dq.y), 0.1 * P.scale * pixelSize());
+  c.onSkin = (screen ? smoothstep(0.45, 0.55, P.skin) : P.skin) * c.T.cover;
+  c.q = mix(c.q, c.T.q, c.onSkin);
+  c.q2 = mix(c.q2, c.T.q2, c.onSkin);
+  c.dq = min(max(fwidth(c.q), vec2(1e-5)), max(fwidth(c.q2), vec2(1e-5)));
+  c.perCell = max(max(c.dq.x, c.dq.y), 0.1 * P.scale * pixelSize());
+}
 
-  if (P.rounding > 0.0 || P.tone > 0.0) {
-    // A screen: a dot (or a square cell) at each cell's centre, ink on every other cell as in a
-    // board, its size coming to follow the wave (or the torus's light) where it stands.
-    vec2 u = CELL * q + 0.5;
-    vec2 cell = floor(u);
-    float inked = 1.0 - mod(abs(cell.x + cell.y), 2.0);
-    float cellFrame = pixelSize() / (CELL * perCell);
-    // The wave shows only through cells not much bigger than a cell of the flat screen (as the
-    // wrap makes them part way): there the dots keep their plain size.
-    float shown = 1.0 - smoothstep(2.4, 3.2, cellFrame * CELL * P.scale);
-    // The wave is read where the cell stands on the screen, so a carried cell passes through it.
-    vec2 standing = cell / CELL - carried;
-    float w = waveAt(standing, P.polar);
-    float target = mix(0.15, 0.48 + pulse(), w * shown);
-    // The torus's light in place of the wave: big dots where it is lit, small in its shadow,
-    // smaller off it, so a doughnut stands out of the screen as in print.
-    // On the flat screen the light is read at the cell's centre, as a halftone is made: a dot is
-    // one size, and the torus's edge falls between dots, never through one. On its skin the
-    // cells are the torus's own, so its light at the pixel is the cell's.
-    float light = T.light;
-    if (P.solid > 0.0 && onSkin < 1.0) {
-      vec2 centre = mix(rot(-turn) * (cell / CELL) / P.scale, ps, P.polar);
-      light = mix(torusAt(centre, turn, P.tilt).light, T.light, onSkin);
-    }
-    // Off the torus the dots are small; on it they are never as small, even in its shadow, so
-    // its whole outline stands out, and they grow with its light.
-    float torusDot = light > 0.0 ? 0.28 + 0.6 * (light - 0.15) / 0.85 : 0.1;
-    target = mix(target, mix(0.2, torusDot, shown), P.solid);
-    float size = mix(0.5 * inked, target, P.tone);
-    // A cell under a few pixels is a grey haze, not a dot: it goes, as a far end does.
-    float haze = smoothstep(3.0, 8.0, cellFrame / pixelSize());
-    size *= haze;
-    // Empty on the torus half way onto its skin (above), full at both ends.
-    float skinDip = smoothstep(0.15, 0.9, abs(2.0 * P.skin - 1.0));
-    size *= mix(1.0, skinDip, P.skin > 0.0 && P.skin < 1.0 ? T.cover : 0.0);
-    // Part way through the wrap some cells are huge, and a plain dot in one is a big white egg: a dot
-    // is held to about three cells' worth of the flat screen while the coordinates are mid-wrap, into
-    // the tunnel or onto the torus's skin.
-    float wrap = smoothstep(0.0, 0.4, 4.0 * max(P.polar * (1.0 - P.polar), onSkin * (1.0 - onSkin)));
-    size = min(size, mix(1.0, 0.04 / cellFrame, wrap));
-    // A cell's shape follows its own wave, square to round, standing on the screen as the cells
-    // pass through it.
-    float rounding = P.rounding;
-    if (P.morph > 0.0) {
-      float m = 0.5 + 0.5 * cos(TAU * (dot(standing, vec2(0.6, 0.8)) * CELL / MORPH_LEN - uTime * MORPH_RATE));
-      rounding = mix(rounding, m, P.morph);
-    }
-    // The inks by row, or by the cell's wave (which stands for every other way in a screen).
-    gInk = P.inks * chooseInk(P.inkBy, mod(floor(cell.y / CELL + 0.25), 3.0) * 0.5, w, w, w);
-    return bound(fHalftone(u, size, rounding, CELL * perCell));
+// A screen: a dot (or a square cell) at each cell's centre, ink on every other cell as in a
+// board, its size coming to follow the wave (or the torus's light) where it stands.
+float figureCells(Plane pl, Coords c, Pose P) {
+  vec2 u = CELL * c.q + 0.5;
+  vec2 cell = floor(u);
+  float inked = 1.0 - mod(abs(cell.x + cell.y), 2.0);
+  float cellFrame = pixelSize() / (CELL * c.perCell);
+  // The wave shows only through cells not much bigger than a cell of the flat screen (as the
+  // wrap makes them part way): there the dots keep their plain size.
+  float shown = 1.0 - smoothstep(2.4, 3.2, cellFrame * CELL * P.scale);
+  // The wave is read where the cell stands on the screen, so a carried cell passes through it.
+  vec2 standing = cell / CELL - pl.carried;
+  float w = waveAt(standing, P.polar);
+  float target = mix(0.15, 0.48 + pulse(), w * shown);
+  // The torus's light in place of the wave: big dots where it is lit, small in its shadow,
+  // smaller off it, so a doughnut stands out of the screen as in print.
+  // On the flat screen the light is read at the cell's centre, as a halftone is made: a dot is
+  // one size, and the torus's edge falls between dots, never through one. On its skin the
+  // cells are the torus's own, so its light at the pixel is the cell's.
+  float light = c.T.light;
+  if (P.solid > 0.0 && c.onSkin < 1.0) {
+    vec2 centre = mix(rot(-pl.turn) * (cell / CELL) / P.scale, pl.ps, P.polar);
+    light = mix(torusAt(centre, pl.turn, P.tilt).light, c.T.light, c.onSkin);
   }
+  // Off the torus the dots are small; on it they are never as small, even in its shadow, so
+  // its whole outline stands out, and they grow with its light.
+  float torusDot = light > 0.0 ? 0.28 + 0.6 * (light - 0.15) / 0.85 : 0.1;
+  target = mix(target, mix(0.2, torusDot, shown), P.solid);
+  float size = mix(0.5 * inked, target, P.tone);
+  // A cell under a few pixels is a grey haze, not a dot: it goes, as a far end does.
+  float haze = smoothstep(3.0, 8.0, cellFrame / pixelSize());
+  size *= haze;
+  // Empty on the torus half way onto its skin (figureTorus()), full at both ends.
+  float skinDip = smoothstep(0.15, 0.9, abs(2.0 * P.skin - 1.0));
+  size *= mix(1.0, skinDip, P.skin > 0.0 && P.skin < 1.0 ? c.T.cover : 0.0);
+  // Part way through the wrap some cells are huge, and a plain dot in one is a big white egg: a dot
+  // is held to about three cells' worth of the flat screen while the coordinates are mid-wrap, into
+  // the tunnel or onto the torus's skin.
+  float wrap = smoothstep(0.0, 0.4, 4.0 * max(P.polar * (1.0 - P.polar), c.onSkin * (1.0 - c.onSkin)));
+  size = min(size, mix(1.0, 0.04 / cellFrame, wrap));
+  // A cell's shape follows its own wave, square to round, standing on the screen as the cells
+  // pass through it.
+  float rounding = P.rounding;
+  if (P.morph > 0.0) {
+    float m = 0.5 + 0.5 * cos(TAU * (dot(standing, vec2(0.6, 0.8)) * CELL / MORPH_LEN - uTime * MORPH_RATE));
+    rounding = mix(rounding, m, P.morph);
+  }
+  // The inks by row, or by the cell's wave (which stands for every other way in a screen).
+  gInk = P.inks * chooseInk(P.inkBy, mod(floor(cell.y / CELL + 0.25), 3.0) * 0.5, w, w, w);
+  return bound(fHalftone(u, size, rounding, CELL * c.perCell));
+}
 
-  // Bands: the measure of distance (round to square, flat to the tunnel's depth), cut by a
-  // crossing set of bands whose duty makes the board.
+// The bands' measure of distance at the point, and what crosses it.
+struct Measure {
+  float phase;   // the measure: round to square to triangular, flat to the tunnel's depth, arcs
+  float dphase;  // its change across a pixel
+  float across;  // the crossing set's measure
+  float acrossW; // its change across a pixel
+  float sq;      // the shape's square share
+  float tri;     // the shape's triangular share
+};
+
+// The measure of distance (round to square to triangle, flat to the tunnel's depth, onto the
+// torus), bent into the truchet's arcs where the pose asks.
+Measure figureMeasure(Plane pl, Coords c, Pose P, Side s) {
+  Measure m;
+  vec2 flatQ = pl.flatQ;
   float sq = clamp(P.shape, 0.0, 1.0);
   float tri = clamp(P.shape - 1.0, 0.0, 1.0);
   // On the torus the rings are its own coordinate, T.q.y, and not q.y: by here q.y is already
   // mixed with the tunnel's angle, which jumps by a whole turn at nine o'clock, and part way
   // off the skin a part of that jump is a part of a band: the rings broke along a line there.
-  float measure = mix(mix(flatMeasure(flatQ, sq, tri), bandDepth, P.polar), T.q.y, onSkin);
+  float measure = mix(mix(flatMeasure(flatQ, sq, tri), c.bandDepth, P.polar), c.T.q.y, c.onSkin);
   // The truchet: in each band's square tile a quarter arc about one corner and one about the
   // other, the tile's pair turned by its own hash, so the arcs run on from tile to tile in
   // winding paths. Mixed into the measure: the bands bend into arcs.
@@ -539,15 +606,28 @@ float figure(vec2 p, Pose P, Side s) {
     arcsPer = ARC_STRETCH * P.scale * pixelSize();
   }
   float phase = measure;
-  float across = mix(mix(min(abs(q.x), abs(q.y)), q.y, P.polar), q.x, onSkin);
-  float acrossW = mix(mix(max(fwidth(across), 1e-5), dq.y, P.polar), dq.x, onSkin);
-  float gap = 1.08 * P.cross - 0.04;
+  vec2 q = c.q;
+  float across = mix(mix(min(abs(q.x), abs(q.y)), q.y, P.polar), q.x, c.onSkin);
+  float acrossW = mix(mix(max(fwidth(across), 1e-5), c.dq.y, P.polar), c.dq.x, c.onSkin);
   // On the torus the bands run round its tube, whose angle has a seam: the pixel's change is
   // the seamless one.
-  float dphase = mix(max(fwidth(phase), 1e-5), dq.y, onSkin);
+  float dphase = mix(max(fwidth(phase), 1e-5), c.dq.y, c.onSkin);
   // Measured on the board's own measure: the tiles' whole counts step at their edges, part way
   // through, and an fwidth across a step is a grey line.
   if (P.arcs > 0.0) dphase = mix(max(fwidth(plainMeasure), 1e-5), arcsPer, P.arcs);
+  m.phase = phase;
+  m.dphase = dphase;
+  m.across = across;
+  m.acrossW = acrossW;
+  m.sq = sq;
+  m.tri = tri;
+  return m;
+}
+
+// The board: the bands cut by a crossing set, whose duty (cross) makes the board; at cross 0 the
+// bands alone.
+float figureBoard(Measure m, Coords c, Pose P) {
+  float gap = 1.08 * P.cross - 0.04;
   // In the spiral the board's two sets change places, the arms the bands and the rings the
   // crossing set, so that where the crossing set goes (cross 0) what is left is the arms, a
   // spiral, and not rings. The two are the same board where the crossing set is half (cross
@@ -558,10 +638,18 @@ float figure(vec2 p, Pose P, Side s) {
   float f;
   if (armed > 0.0 && armed < 1.0) {
     float gapE = mix(gap, 0.5, 1.0 - abs(2.0 * armed - 1.0));
-    f = armed < 0.5 ? board(phase, dphase, across, acrossW, gapE) : board(q.y, dq.y, phase, dphase, gapE);
+    f = armed < 0.5 ? board(m.phase, m.dphase, m.across, m.acrossW, gapE) : board(c.q.y, c.dq.y, m.phase, m.dphase, gapE);
   } else {
-    f = armed > 0.0 ? board(q.y, dq.y, phase, dphase, gap) : board(phase, dphase, across, acrossW, gap);
+    f = armed > 0.0 ? board(c.q.y, c.dq.y, m.phase, m.dphase, gap) : board(m.phase, m.dphase, m.across, m.acrossW, gap);
   }
+  return f;
+}
+
+// Bands: the measure, the board, the echo and the inks, then the floor's horizon and the
+// torus's rims drawn over them.
+float figureBands(Plane pl, Coords c, Pose P, Side s) {
+  Measure m = figureMeasure(pl, c, P, s);
+  float f = figureBoard(m, c, P);
   // The echo: the same bands again, a little denser, flipped over the first's. Its bands grow
   // from nothing to half (echo 0 to 1), so it comes in as hairlines that thicken; blending the
   // plain field with the flipped one instead flashed edges everywhere half way.
@@ -569,15 +657,15 @@ float figure(vec2 p, Pose P, Side s) {
   // where the ink is; the echo's set chooses its own, below.
   float byRow = 0.0, byCell = 0.0, byHalf = 0.0, bySet = 0.0;
   if (P.inks > 0.0) {
-    byRow = mod(row, 3.0) * 0.5;
-    byCell = floor(hash11(floor(phase + 0.5) + 31.0 * floor(across + 0.25), s.seed) * 3.0) * 0.5;
-    byHalf = clamp(0.5 + (fract(phase + 0.5) - 0.5) / max(dphase, 1e-5), 0.0, 1.0);
+    byRow = mod(pl.row, 3.0) * 0.5;
+    byCell = floor(hash11(floor(m.phase + 0.5) + 31.0 * floor(m.across + 0.25), s.seed) * 3.0) * 0.5;
+    byHalf = clamp(0.5 + (fract(m.phase + 0.5) - 0.5) / max(m.dphase, 1e-5), 0.0, 1.0);
   }
   if (P.echo > 0.0) {
     // Its centre glides to and fro, so its set slides across the first's.
     vec2 glide = vec2(P.glide * GLIDE_REACH * sin(uTime * GLIDE_RATE), 0.0);
-    vec2 flatQ2 = flatQ * (ECHO_RATIO + ECHO_BEAT * sin(uTime * ECHO_RATE)) + glide;
-    float phase2 = mix(flatMeasure(flatQ2, sq, tri), bandDepth, P.polar);
+    vec2 flatQ2 = pl.flatQ * (ECHO_RATIO + ECHO_BEAT * sin(uTime * ECHO_RATE)) + glide;
+    float phase2 = mix(flatMeasure(flatQ2, m.sq, m.tri), c.bandDepth, P.polar);
     float second = fStripesW(phase2, 0.5 * P.echo, max(fwidth(phase2), 1e-5));
     f = fXor(f, second);
     if (P.inks > 0.0) bySet = fill(second);
@@ -589,14 +677,26 @@ float figure(vec2 p, Pose P, Side s) {
   // noisy at a grazing angle, so the rings crowd into speckled hairlines. Each rim is inked
   // instead, as print outlines a solid: a ring a little wider than that strip, grown from
   // nothing as the torus comes face-on, so it never appears in a jump.
-  f = mix(f, -0.02, horizon);
+  f = mix(f, -0.02, pl.horizon);
   float face = P.skin * P.solid * smoothstep(0.9, 1.0, P.tilt);
   if (face > 0.0) {
-    float r = length(ps);
+    float r = length(pl.ps);
     float inner = TORUS_R - TORUS_TUBE - RIM_OUT, outer = TORUS_R + TORUS_TUBE + RIM_OUT;
     f = fUnion(f, face * RIM_HALF - min(abs(r - inner), abs(r - outer)));
   }
   return bound(f);
+}
+
+// The figure at a point of the frame in a pose: above 0 is ink, in frame units. It also writes
+// gInk (which ink) and gEdge (a border's width) for the program's main().
+float figure(vec2 p, Pose P, Side s) {
+  gInk = 0.0;
+  gEdge = P.border * BORDER_WIDTH;
+  Plane pl = figurePlane(p, P, s);
+  Coords c = figureWrap(pl, P, s);
+  figureTorus(c, pl, P);
+  if (P.rounding > 0.0 || P.tone > 0.0) return figureCells(pl, c, P);
+  return figureBands(pl, c, P, s);
 }
 
 // The two chapters' sides a hand-off draws one figure through: the turn's seed and the

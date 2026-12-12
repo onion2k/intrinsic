@@ -57,37 +57,27 @@ Nothing writes a baseline yet: there are none.
   the grain. `src/gl/sources.ts` joins a program's text: the prelude, the scenes
   it uses and a generated `main()` (`shaders/hold.glsl` or `shaders/handoff.glsl`). A WebGPU
   renderer would meet the same `Renderer` interface.
-- **The figure and the poses:** `figure(p, Pose, Side)` in
-  `src/gl/shaders/prelude.glsl` draws every chapter; a `Pose` is twenty-six numbers
-  (`shape`, `cross`, `rounding`, `tone`, `polar`, `scale`, `aspect`, `swell`, `flow`,
-  `spiral`, `echo`, `solid`, `skin`, `tilt`, `persp`, `twirl`, `wobble`, `kaleido`, `inks`,
-  `inkBy`, `border`, `slide`, `travel`, `morph`, `arcs`, `glide`). `inks`, `inkBy` and `border`
-  colour without changing a shape: the figure writes `gInk` (which of three inks; the four ways of
-  choosing mix between whole numbers) and `gEdge` (a border's width), which the mains store in the
-  scene target's green and blue. The tiles' motions are none of them a turn: `slide` (alternate rows
-  to and fro), `travel` (the plane carried on the diagonal, on the move clock and less whole cells,
-  as `flow` is), `morph` (a cell's shape following a wave), `arcs` (a truchet's quarter arcs in
-  the measure) and `glide` (the echo's centre to and fro). `persp` to `kaleido` warp the plane (`warpPlane()`): a floor and ceiling to a horizon, a whirlpool, a ripple,
-  six mirrored wedges spreading out from the centre as a ring. `tone` is how far the dots' sizes follow
-  `waveAt()`: a sweep across the flat screen (orbit), three spiral arms in the tunnel (turn),
-  read at each cell's centre and capped so a dot never runs into the next. The last three
-  are the torus (`torusAt()`, ray-marched, and only where `solid` or `skin` is above 0):
-  the dots following its light, the screen lying on its surface, and its tilt to face-on. `shape` is 0 round, 1 square, 2 triangle,
-  evenly between. A parameter is mixed into the figure's coordinates or its measure,
-  never as a blend of two finished fields: half way, that has edges everywhere and pops. `src/scenes/poses.ts` holds the pose table and the
-  **slice table** (which parameter a hand-off moves, over which stretch of t);
-  `tests/unit/poses.test.ts` holds it equal to the shaders' constants.
-- **Scenes:** `src/scenes/*.frag`: a `const Pose POSE_<SCENE>` and `field_<scene>(p,
-  Side s)` = `figure(p, POSE, s)` (above 0 is ink, in frame units; the words bend nothing),
-  no `main()`. The field library (`fStripes`, `fCheck`, `fDisc`, `fXor`, `fHalftone`,
-  `bound`, `fill`) is in the prelude. Registered in `src/scenes/index.ts` by scene
-  id (`rings`, `grid`, `shift`, `weave`, `floor`, `whirl`, `conveyor`, `orbit`, `shade`, `skin`, `slice`, `tunnel`,
-  `kaleido`, `drift`, `coil`, `lagoon`, `spiral`, `vortex`, `prism`, `bloom`, `echo`, `tide`, `moire`);
-  `rings`, `grid` and `tunnel` are not their chapters' ids.
-- **Hand-offs:** `src/scenes/handoffs/<from>-<to>.glsl`, registered in
-  `src/scenes/handoffs/index.ts` as `"from>to"` (scene ids). Each defines
-  `handoff(p, Side a, Side b, t)`: pose A, then one `P.<param> = mix(A.<param>,
-  B.<param>, ramp(t, from, to))` per slice. `validateTimeline()` refuses an adjacent pair with none.
+- **The figure and the poses:** `figure(p, Pose, Side)` in `src/gl/shaders/prelude.glsl` draws
+  every chapter, in named steps (`figurePlane`, `figureWrap`, `figureTorus`, then `figureCells`
+  or `figureBands`); a `Pose` is twenty-six numbers. [docs/figure.md](docs/figure.md) is the map:
+  the steps, what each number does, each chapter's numbers and each hand-off's slices, held
+  equal to the tables by `tests/unit/figure-doc.test.ts`. `inks`, `inkBy` and `border` colour
+  without changing a shape: the figure writes `gInk` (which of three inks) and `gEdge` (a
+  border's width), which the mains store in the scene target's green and blue. A number is mixed
+  into the figure's coordinates or its measure, never as a blend of two finished fields: half
+  way, that has edges everywhere and pops. What moves on the clock (`flow`, `travel`) stands where
+  the move began and drops the whole bands or cells moved before it, so a move is never faster for
+  a film long played.
+- **Scenes and hand-offs are tables, said once,** in `src/scenes/poses.ts`: `poses`, each scene
+  `pose({ ... })`, `NEUTRAL` and its differences (`SQUARE`, `CELLS` and the like named there), and
+  `slices`, each hand-off `"from>to"` (scene ids) a row of `{ param, from, to }`, one number
+  moving at a time, none overlapping. `src/gl/sources.ts` writes their GLSL (`sceneSource()`: a
+  `const Pose POSE_<SCENE>` and `field_<scene>()`; `handoffBody()`: `handoff(p, a, b, t)`, pose A
+  then a `P.<param> = mix(A.<param>, B.<param>, ramp(t, from, to))` a slice); there are no scene
+  or hand-off files. `src/scenes/index.ts` and `src/scenes/handoffs/index.ts` are the registries,
+  read from the tables. Scene ids are not all chapter ids (`rings`, `grid`, `tunnel`).
+  `validateTimeline()` refuses an adjacent pair with no row of slices. The field library
+  (`fStripes`, `fCheck`, `fHalftone`, `bound`, `fill` and the rest) is in the prelude.
 - **The page:** `index.html` (the header and footer, one `section[data-chapter]` per chapter,
   the `.announce` live region) and `src/styles/`. `src/main.ts` wires everything:
   input listeners, the rail (`nav.rail`), the live region, the hash, `has-stage`.
@@ -107,15 +97,15 @@ Nothing writes a baseline yet: there are none.
 
 ## Model features
 
-- **Something the user sees, a new scene:** a pose one or two parameters from its
-  neighbours. Copy `src/scenes/grid.frag`, set its `Pose`, register it in
-  `src/scenes/index.ts` and `poses.ts` (the same numbers), name it from a chapter in
-  `src/content/timeline.ts` (with its `aberration`, and a `tone` if it has colour), add the chapter's section to
-  `index.html`, and write the hand-offs into and out of it.
-- **A new hand-off:** copy `src/scenes/handoffs/rings-grid.glsl`: pose slices, one
-  parameter at a time, so the ends are exactly the chapters' own pictures. Say them in
-  `slices` in `poses.ts` too (tests hold the two equal and no two overlapping),
-  register the file, and add it to the contact sheet (`look.spec.ts`).
+- **Something the user sees, a new scene:** a pose one or two numbers from its neighbours: a
+  line in `poses` in `src/scenes/poses.ts`, with what it is above it; a chapter naming it in
+  `src/content/timeline.ts` (with its `aberration`, and a `tone` if it has colour); the chapter's
+  section in `index.html`; the hand-offs into and out of it; its rows in `docs/figure.md`.
+- **A new hand-off:** a row in `slices` in `poses.ts`, what happens above it: one number at a
+  time, each a stretch of t, so the ends are exactly the chapters' own pictures; its row in
+  `docs/figure.md`. The look spec and the pop tests find it from the chapters.
+- **A new ability of the figure:** a field at the end of `struct Pose` and of `poseFields`, 0 in
+  `NEUTRAL` so no chapter changes, its code in the step it belongs to.
 - **The films:** `npx playwright test look.spec.ts -g "hand-off films"` writes a PNG
   every second step of a real move from each hold; `sh scripts/films.sh` (ffmpeg)
   joins them into `test-results/look/film-<desk|phone>-<pair>.mp4`. To read one,
